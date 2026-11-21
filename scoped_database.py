@@ -108,6 +108,37 @@ def reset_gameplay_profile(profile: MutableMapping[str, Any]) -> MutableMapping[
     return profile
 
 
+_PRESTIGE_PRESERVED_KEYS = (
+    "achievements",
+    "stats",
+    "crew_id",
+    "created_at",
+    "daily_streak",
+    "last_daily_claim",
+)
+
+
+def prestige_gameplay_profile(profile: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
+    """Reset gameplay for a player prestige, keeping lifetime progress.
+
+    Unlike reset_gameplay_profile (an admin wipe), prestige preserves
+    achievements, lifetime stats, crew membership, the daily streak and
+    today's daily claim (so prestige cannot be used to claim twice), on
+    top of the settings/privacy/mode data the base reset already keeps.
+    The prestige level increases by one.
+    """
+    preserved: dict[str, Any] = {
+        key: deepcopy(profile[key])
+        for key in _PRESTIGE_PRESERVED_KEYS
+        if key in profile
+    }
+    new_prestige = max(0, int(profile.get("prestige", 0) or 0)) + 1
+    reset_gameplay_profile(profile)
+    profile.update(preserved)
+    profile["prestige"] = new_prestige
+    return profile
+
+
 def make_default_world() -> dict[str, Any]:
     return {
         "weather": "Sunny ☀️",

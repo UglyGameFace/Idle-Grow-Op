@@ -44,6 +44,7 @@ HUB_SINGLE_FLIGHT_ACTIONS = frozenset(
         "daily",
         "crew_leave",
         "crew_war",
+        "prestige",
     }
 )
 
@@ -67,6 +68,7 @@ SAFE_HUB_COMMANDS = frozenset(
         "heiststats",
         "topheists",
         "growdaily",
+        "prestige",
         "growquests",
         "growachievements",
         "growlevel",

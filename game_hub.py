@@ -42,7 +42,12 @@ from notification_preferences import NotificationPreferencesView
 from onboarding import choose_onboarding_step
 from persistence_context import GuildContextRequired, require_guild_id
 from plant_lifecycle import MAX_PLANTS_PER_ACTION, plant_is_ready, plant_ready_at
-from progression_core import xp_needed_for_level
+from progression_core import (
+    PRESTIGE_REQUIRED_LEVEL,
+    prestige_level,
+    prestige_multiplier,
+    xp_needed_for_level,
+)
 from player_ui_errors import report_player_ui_error
 from utils import inv_get
 from world_modes import effective_pot_capacity, resolve_game_scope
@@ -419,6 +424,7 @@ class GameHubView(discord.ui.View):
             self.add_action("quests", "Quests", "📜", row=1)
             self.add_action("achievements", "Achievements", "🏆", row=1)
             self.add_action("level", "Level & XP", "📈", row=1)
+            self.add_action("prestige", "Prestige", "⭐", row=2)
         elif self.page == "social":
             if not scope.multiplayer:
                 self.add_action("profile", "Profile", "👤", row=1)
@@ -832,6 +838,7 @@ class GameHubView(discord.ui.View):
             "heiststats": "heiststats",
             "topheists": "topheists",
             "daily": "growdaily",
+            "prestige": "prestige",
             "quests": "growquests",
             "achievements": "growachievements",
             "level": "growlevel",
@@ -1070,6 +1077,17 @@ class GameHub(commands.Cog):
             embed.add_field(name="Level", value=f"**{level}** • **{xp:,}/{needed:,} XP**", inline=True)
             embed.add_field(name="Daily Quests", value=f"**{completed}/{len(quests)} completed**", inline=True)
             embed.add_field(name="Achievements", value=f"**{achievements} unlocked**", inline=True)
+            prestige_now = prestige_level(profile)
+            prestige_bonus = int(round((prestige_multiplier(profile) - 1) * 100))
+            embed.add_field(
+                name="Prestige",
+                value=(
+                    f"**{prestige_now}** • **+{prestige_bonus}%** sell & lab value"
+                    if prestige_now > 0
+                    else f"**0** • Reach level {PRESTIGE_REQUIRED_LEVEL} to prestige for permanent bonuses"
+                ),
+                inline=True,
+            )
         elif page == "social":
             crew_name = "None"
             crew_id = profile.get("crew_id")

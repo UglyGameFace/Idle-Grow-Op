@@ -12,7 +12,7 @@ from economy_integrity import (
     validate_bid_amount,
 )
 from persistence_context import GuildContextRequired, require_guild_id
-from progression_core import add_progress, check_achievements
+from progression_core import add_progress, check_achievements, prestige_multiplier
 from player_ui_errors import report_player_ui_error
 from game_data import (
     CONCENTRATE_TYPES,
@@ -833,7 +833,12 @@ class Economy(commands.Cog):
                     base_value = max(0, int(GROWTH_CYCLES.get(name, {"base_value": 10}).get("base_value", 10)))
                     unit_price = max(
                         0,
-                        int(base_value * market_multiplier * district_multiplier),
+                        int(
+                            base_value
+                            * market_multiplier
+                            * district_multiplier
+                            * prestige_multiplier(user)
+                        ),
                     )
                     total_earnings += unit_price * quantity
                     stash[name] = max(0, int(stash.get(name, 0))) - quantity

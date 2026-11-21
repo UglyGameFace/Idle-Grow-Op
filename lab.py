@@ -14,7 +14,7 @@ from economy_integrity import (
     split_reservation_penalty,
 )
 from persistence_context import require_guild_id
-from progression_core import add_progress, check_achievements, credit_xp
+from progression_core import add_progress, check_achievements, credit_xp, prestige_multiplier
 from world_modes import (
     effective_market_multiplier,
     processing_queue_limit,
@@ -39,8 +39,7 @@ def _lab_format_time(seconds):
 
 
 def _lab_prestige_mult(user):
-    prestige = int(user.get("prestige", 0))
-    return 1.0 + (prestige * 0.05)
+    return prestige_multiplier(user)
 
 
 def _lab_market_value(user, world, base_value, scope):
