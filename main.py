@@ -12,7 +12,6 @@ from dotenv import load_dotenv
 from guild_config import ERROR_LOG_CHANNEL_KEY, WORLD_SETTINGS_KEY
 from neon_scoped_backend import NeonScopedBackend
 from persistence_bootstrap import build_scoped_database
-from supabase_scoped_backend import SupabaseScopedBackend
 from persistence_context import GuildContextRequired
 
 
@@ -309,8 +308,6 @@ def database_backend_label(backend: object) -> str:
     """Display the verified runtime driver without exposing its connection URL."""
     if isinstance(backend, NeonScopedBackend):
         return "Neon PostgreSQL"
-    if isinstance(backend, SupabaseScopedBackend):
-        return "Supabase"
     return type(backend).__name__
 
 

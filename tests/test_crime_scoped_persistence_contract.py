@@ -30,12 +30,11 @@ def test_heist_channel_configuration_remains_real_guild_scoped():
     assert "self.bot.db.mark_world_dirty(guild_id)" in block
 
 
-def test_supabase_has_indexed_heist_win_projection():
+def test_neon_has_indexed_heist_win_projection():
     migration = (ROOT / "migrations/001_guild_scoped_persistence.sql").read_text(encoding="utf-8")
-    backend = (ROOT / "supabase_scoped_backend.py").read_text(encoding="utf-8")
+    backend = (ROOT / "neon_scoped_backend.py").read_text(encoding="utf-8")
     assert "heist_wins bigint generated always as" in migration
     assert "guild_profiles_guild_heist_wins_idx" in migration
     assert "(guild_id, heist_wins desc, user_id)" in migration
-    assert 'metric="heist_wins"' in backend
-    assert '.eq("guild_id", guild_id)' in backend
-    assert '.order(metric, desc=True)' in backend
+    assert '"heist_wins"' in backend
+    assert "WHERE guild_id=$1 ORDER BY {metric} DESC,user_id LIMIT $2" in backend

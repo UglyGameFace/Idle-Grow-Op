@@ -6,6 +6,7 @@ from typing import Any
 
 from casino_contracts import reconcile_expired_casino_escrow
 from guild_config import WORLD_SETTINGS_KEY
+from persistence_contracts import CASINO_PROFIT_METRICS
 from persistence_scope import (
     RecordKey,
     global_account_key,
@@ -34,20 +35,6 @@ from profile_signature_contracts import (
 
 
 FLUSH_INTERVAL_SECONDS = 10
-CASINO_PROFIT_METRICS = {
-    "casino_total_profit",
-    "coinflip_profit",
-    "slots_profit",
-    "blackjack_profit",
-    "dice_profit",
-    "roulette_profit",
-    "hilo_profit",
-    "rps_profit",
-    "crash_profit",
-    "wheel_profit",
-    "cups_profit",
-    "keno_profit",
-}
 
 
 def make_default_account() -> dict[str, Any]:

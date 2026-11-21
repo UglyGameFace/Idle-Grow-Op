@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from supabase_scoped_backend import NOTIFICATION_BATCH_RPC, REQUIRED_SCHEMA_VERSION
+from persistence_contracts import NOTIFICATION_BATCH_RPC, REQUIRED_SCHEMA_VERSION
 
 
 ROOT = Path(__file__).resolve().parents[1]

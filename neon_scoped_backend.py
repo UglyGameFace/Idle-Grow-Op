@@ -5,14 +5,14 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
-from persistence_scope import RecordKey
-from supabase_scoped_backend import (
+from persistence_contracts import (
     ATOMIC_SAVE_RPC,
     CASINO_PROFIT_METRICS,
     NOTIFICATION_BATCH_RPC,
     REQUIRED_SCHEMA_VERSION,
-    SupabaseScopedBackend,
+    table_and_filters,
 )
+from persistence_scope import RecordKey
 
 
 class NeonSchemaError(RuntimeError):
@@ -20,7 +20,7 @@ class NeonSchemaError(RuntimeError):
 
 
 class NeonScopedBackend:
-    """Bounded async connection pool; never silently falls back to Supabase."""
+    """Bounded async connection pool for the Neon PostgreSQL database."""
 
     def __init__(self, dsn: str, *, pool_factory=None):
         address = urlsplit(str(dsn or ""))
@@ -109,7 +109,7 @@ class NeonScopedBackend:
         return number
 
     async def load(self, key: RecordKey) -> Mapping[str, Any] | None:
-        table, filters = SupabaseScopedBackend._table_and_filters(key)
+        table, filters = table_and_filters(key)
         where = " AND ".join(
             f"{column} = ${index}"
             for index, column in enumerate(filters, 1)
@@ -131,7 +131,7 @@ class NeonScopedBackend:
             "global_accounts": [], "guild_profiles": [], "guild_worlds": [],
         }
         for key, record in records.items():
-            table, filters = SupabaseScopedBackend._table_and_filters(key)
+            table, filters = table_and_filters(key)
             payload[table].append({**filters, "data": dict(record)})
         params = [
             json.dumps(payload[table], ensure_ascii=False, separators=(",", ":"))
