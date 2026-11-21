@@ -898,6 +898,7 @@ def test_hub_allowlist_includes_only_needed_direct_nested_player_actions():
         "crew leave",
         "crew info",
         "crew deposit",
+    "crew withdraw",
         "crew war",
     } <= SAFE_HUB_COMMANDS
 

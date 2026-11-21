@@ -19,6 +19,7 @@ from hub_components import (
     HubConcentrateSelect,
     HubCrewCreateModal,
     HubCrewDepositModal,
+    HubCrewWithdrawModal,
     HubCrewJoinModal,
     HubLaunderModal,
     HubPageSelect,
@@ -74,6 +75,7 @@ __all__ = [
     "HubConcentrateSelect",
     "HubCrewCreateModal",
     "HubCrewDepositModal",
+    "HubCrewWithdrawModal",
     "HubCrewJoinModal",
     "HubInteractionContext",
     "HubLaunderModal",
@@ -433,6 +435,7 @@ class GameHubView(discord.ui.View):
             elif crew_id:
                 self.add_action("crew_info", "Crew Info", "👥", row=1)
                 self.add_action("crew_deposit_modal", "Deposit", "🏦", row=1)
+                self.add_action("crew_withdraw_modal", "Withdraw", "💸", row=2)
                 self.add_action(
                     "crew_leave",
                     "Leave Crew",
@@ -782,6 +785,8 @@ class GameHubView(discord.ui.View):
             return await interaction.response.send_modal(HubCrewJoinModal(self))
         if action == "crew_deposit_modal":
             return await interaction.response.send_modal(HubCrewDepositModal(self))
+        if action == "crew_withdraw_modal":
+            return await interaction.response.send_modal(HubCrewWithdrawModal(self))
         if action == "steal_selected":
             if self.selected_steal_target is None:
                 return await interaction.response.send_message(

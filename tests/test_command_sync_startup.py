@@ -80,6 +80,7 @@ ADVERTISED_PUBLIC_COMMAND_PATHS = {
     "crew leave",
     "crew info",
     "crew deposit",
+    "crew withdraw",
     "crew war",
     "district",
     "casino",

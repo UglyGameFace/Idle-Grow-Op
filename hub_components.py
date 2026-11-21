@@ -425,6 +425,38 @@ class HubCrewDepositModal(HubActionModal):
         )
 
 
+class HubCrewWithdrawModal(HubActionModal):
+    def __init__(self, view: "GameHubView") -> None:
+        super().__init__(title="Withdraw from Crew Bank")
+        self.hub_view = view
+        self.amount = discord.ui.TextInput(
+            label="Amount",
+            placeholder="Example: 5000",
+            max_length=20,
+        )
+        self.add_item(self.amount)
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        raw = str(self.amount.value).strip().replace(",", "").replace("$", "")
+        try:
+            amount = int(raw)
+        except ValueError:
+            return await interaction.response.send_message(
+                "❌ Withdrawal must be a whole number.",
+                ephemeral=True,
+            )
+        if amount <= 0:
+            return await interaction.response.send_message(
+                "❌ Withdrawal must be positive.",
+                ephemeral=True,
+            )
+        await self.hub_view.run_command(
+            interaction,
+            "crew withdraw",
+            amount=amount,
+        )
+
+
 class HubStealTargetSelect(discord.ui.UserSelect):
     def __init__(self, view: "GameHubView", *, disabled: bool = False) -> None:
         super().__init__(
