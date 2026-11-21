@@ -937,6 +937,20 @@ def _welcome_back_summary(profile: dict, world: dict, *, now: float, away_second
         parts.append("☀️ Your **daily reward** is ready to claim")
     if not parts:
         return None
+    board = market_board(world)
+    if board:
+        hot_name, hot_mult = board[0]
+        cold_name, cold_mult = board[-1]
+        if hot_mult >= 1.30 and hot_mult - 1.0 >= 1.0 - cold_mult:
+            display = GROWTH_CYCLES.get(hot_name, {}).get("display_name", hot_name.title())
+            parts.append(
+                f"📈 **{display}** is trading hot at **{int(hot_mult * 100)}%** — check `/market` before you sell"
+            )
+        elif cold_mult <= 0.70:
+            display = GROWTH_CYCLES.get(cold_name, {}).get("display_name", cold_name.title())
+            parts.append(
+                f"📉 **{display}** crashed to **{int(cold_mult * 100)}%** — worth holding off selling it"
+            )
     return f"You were away for **{_format_away(away_seconds)}**.\n" + "\n".join(parts)
 
 

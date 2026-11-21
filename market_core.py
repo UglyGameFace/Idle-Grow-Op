@@ -19,8 +19,8 @@ STRAIN_PRICE_FLOOR = 0.55
 STRAIN_PRICE_CEILING = 1.90
 MEAN_REVERSION = 0.08
 SHOCK_SIGMA = 0.055
-SURGE_CHANCE = 0.012
-CRASH_CHANCE = 0.010
+SURGE_CHANCE = 0.0008
+CRASH_CHANCE = 0.0007
 # A single-cycle jump at least this large is announced as a market mover.
 MOVER_DELTA = 0.30
 
