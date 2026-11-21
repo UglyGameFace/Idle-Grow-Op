@@ -102,11 +102,13 @@ class Tasks(commands.Cog):
         self.game_cycle.start()
         self.notification_check.start()
         self.status_cycle.start()
+        self.data_snapshot.start()
 
     def cog_unload(self):
         self.game_cycle.cancel()
         self.notification_check.cancel()
         self.status_cycle.cancel()
+        self.data_snapshot.cancel()
 
     async def _active_cycle_guilds(self):
         """Return local worlds plus servers participating in the shared world."""
@@ -672,6 +674,26 @@ class Tasks(commands.Cog):
             await self._note_loop_result("status_cycle", False)
         else:
             await self._note_loop_result("status_cycle", True)
+
+    @tasks.loop(hours=168)
+    async def data_snapshot(self):
+        """Weekly whole-database snapshot export (see data_export).
+
+        write_snapshot skips when the newest snapshot is under six days
+        old, so this loop firing at boot after a restart or deploy is
+        harmless — the cadence stays weekly, not per-restart.
+        """
+        try:
+            from data_export import write_snapshot
+
+            path = await write_snapshot(self.bot.db)
+            if path is not None:
+                logger.info("📦 Data snapshot written: %s", path.name)
+        except Exception:
+            logger.exception("Scheduled data snapshot failed; the next iteration will still run")
+            await self._note_loop_result("data_snapshot", False)
+        else:
+            await self._note_loop_result("data_snapshot", True)
 
     async def _status_cycle_once(self):
         server_count = len(self.bot.guilds)

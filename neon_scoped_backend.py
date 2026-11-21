@@ -124,6 +124,32 @@ class NeonScopedBackend:
         data = row["data"]
         return dict(json.loads(data) if isinstance(data, str) else data or {})
 
+    async def load_all(self) -> dict[str, list[dict[str, Any]]]:
+        """Every persisted record, for whole-database snapshot exports.
+
+        Returns {table: [{key columns..., "data": {...}}]} with the same
+        data parsing as load(). Read-only; used by data_export.
+        """
+        queries = {
+            "global_accounts": "SELECT user_id, data FROM public.global_accounts",
+            "guild_profiles": "SELECT guild_id, user_id, data FROM public.guild_profiles",
+            "guild_worlds": "SELECT guild_id, data FROM public.guild_worlds",
+        }
+        snapshot: dict[str, list[dict[str, Any]]] = {}
+        async with self._ready_pool().acquire() as conn:
+            for table, query in queries.items():
+                rows = await conn.fetch(query)
+                records = []
+                for row in rows:
+                    record = {k: row[k] for k in row.keys() if k != "data"}
+                    data = row["data"]
+                    record["data"] = dict(
+                        json.loads(data) if isinstance(data, str) else data or {}
+                    )
+                    records.append(record)
+                snapshot[table] = records
+        return snapshot
+
     async def save_many(self, records: Mapping[RecordKey, Mapping[str, Any]]) -> None:
         if not records:
             return
