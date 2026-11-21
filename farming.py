@@ -15,8 +15,8 @@ from plant_lifecycle import (
 )
 from progression_core import add_progress, check_achievements, credit_xp
 from world_modes import effective_pot_capacity, resolve_game_scope
+from game_data import GROWTH_CYCLES
 from utils import (
-    GROWTH_CYCLES,
     discord_relative_time,
     inv_get,
     inv_take,

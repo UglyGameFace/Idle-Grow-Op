@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from typing import Any, Mapping, MutableMapping
 
-from utils import GROWTH_CYCLES, get_plant_grow_time
+from game_data import GROWTH_CYCLES
+from utils import get_plant_grow_time
 
 
 MAX_PLANTS_PER_ACTION = 25

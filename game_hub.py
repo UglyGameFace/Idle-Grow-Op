@@ -16,7 +16,11 @@ from persistence_context import GuildContextRequired, require_guild_id
 from plant_lifecycle import MAX_PLANTS_PER_ACTION, plant_is_ready, plant_ready_at
 from progression_core import xp_needed_for_level
 from player_ui_errors import report_player_ui_error
-from utils import CONCENTRATE_TYPES, GROWTH_CYCLES, inv_get
+from game_data import (
+    CONCENTRATE_TYPES,
+    GROWTH_CYCLES,
+)
+from utils import inv_get
 from world_modes import effective_pot_capacity, resolve_game_scope
 
 

@@ -13,7 +13,10 @@ from notification_preferences import (
     build_announcement_delivery,
     normalize_notification_preferences,
 )
-from utils import SPECIAL_EVENTS, WEATHER_TYPES
+from game_data import (
+    SPECIAL_EVENTS,
+    WEATHER_TYPES,
+)
 from world_modes import (
     OPEN_WORLD_SCOPE_ID,
     normalize_world_mode_config,

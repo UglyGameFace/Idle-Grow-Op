@@ -29,7 +29,8 @@ from game_hub import (
     SAFE_HUB_COMMANDS,
     _keno_bet_token,
 )
-from utils import CONCENTRATE_TYPES, normalize_profile_inventory
+from game_data import CONCENTRATE_TYPES
+from utils import normalize_profile_inventory
 from world_modes import GameScope, MODE_SERVER, POLICY_SERVER, new_world_mode_config
 
 

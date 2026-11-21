@@ -20,8 +20,8 @@ from world_modes import (
     processing_queue_limit,
     resolve_game_scope,
 )
+from game_data import CONCENTRATE_TYPES
 from utils import (
-    CONCENTRATE_TYPES,
     SafeView,
     has_item,
     jail_guard,

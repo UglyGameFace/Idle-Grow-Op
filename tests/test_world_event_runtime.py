@@ -1,6 +1,9 @@
 import tasks as tasks_module
 from tasks import Tasks
-from utils import SPECIAL_EVENTS, WEATHER_TYPES
+from game_data import (
+    SPECIAL_EVENTS,
+    WEATHER_TYPES,
+)
 
 
 def test_only_functional_special_events_are_selectable():
