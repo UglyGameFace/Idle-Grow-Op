@@ -406,7 +406,7 @@ def test_slash_game_launch_defers_before_loading_state():
             }, {}
 
         cog.state = state
-        await cog._send_hub_context(ctx)
+        await cog._send_hub_from_context(ctx)
 
         assert ctx.sent == []
         ctx.interaction.edit_original_response.assert_awaited_once()
@@ -475,7 +475,7 @@ def test_game_menu_and_play_launchers_delegate_to_one_hub_path():
         cog = GameHub(SimpleNamespace())
         ctx = SimpleNamespace()
         shared = AsyncMock()
-        cog._send_hub_context = shared
+        cog._send_hub_from_context = shared
 
         await GameHub.game.callback(cog, ctx)
         await GameHub.menu.callback(cog, ctx)

@@ -3,6 +3,7 @@ import time
 
 import discord
 from discord.ext import commands
+from responder import GameResponder
 
 from economy_integrity import calculate_harvest_outcome
 from persistence_context import require_guild_id
@@ -31,6 +32,7 @@ class Farming(commands.Cog):
     @commands.hybrid_command(name="plant", aliases=["p", "grow"])
     async def plant(self, ctx, count: int = 1, *, strain_name: str = ""):
         """Plant one or more seeds of one selected strain."""
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
@@ -140,6 +142,7 @@ class Farming(commands.Cog):
     @commands.hybrid_command(name="harvest", aliases=["h"])
     async def harvest(self, ctx):
         """Harvest ready plants into this server's flower stash."""
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
@@ -216,6 +219,7 @@ class Farming(commands.Cog):
     @commands.hybrid_command(name="status", aliases=["quickcheck", "check", "garden"])
     async def status(self, ctx):
         """Check plant progress for the current server."""
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)

@@ -5,6 +5,7 @@ from math import ceil
 
 import discord
 from discord.ext import commands
+from responder import GameResponder
 
 from economy_integrity import (
     flower_required_for_output,
@@ -93,6 +94,7 @@ class Lab(commands.Cog):
 
     @commands.hybrid_command(name="process", aliases=["cook"])
     async def process(self, ctx, concentrate_type: str = None, amount: str = "1"):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
@@ -187,6 +189,7 @@ class Lab(commands.Cog):
     @commands.hybrid_command(name="collect", aliases=["collectlab"])
     async def collect(self, ctx):
         """Collect all completed queued concentrate batches exactly once."""
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
@@ -288,6 +291,7 @@ class Lab(commands.Cog):
     @commands.hybrid_command(name="lab")
     async def lab(self, ctx, conc_type: str = "shatter", amount: int = 10):
         """Play the manual extraction minigame with flower reserved up front."""
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
