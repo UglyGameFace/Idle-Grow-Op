@@ -39,13 +39,15 @@ class GameResponder:
 
     @classmethod
     def from_context(cls, ctx: commands.Context) -> "GameResponder":
+        if isinstance(ctx, GameResponder):
+            return ctx
         responder = cls.__new__(cls)
-        responder.bot = ctx.bot
-        responder.interaction = ctx.interaction
+        responder.bot = getattr(ctx, "bot", None)
+        responder.interaction = getattr(ctx, "interaction", None)
         responder.author = ctx.author
         responder.guild = ctx.guild
-        responder.channel = ctx.channel
-        responder.command = ctx.command
+        responder.channel = getattr(ctx, "channel", None)
+        responder.command = getattr(ctx, "command", None)
         responder._context = ctx
         return responder
 
