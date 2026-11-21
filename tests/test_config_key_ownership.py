@@ -5,6 +5,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def source(name: str) -> str:
+    if name == "setup.py":
+        return "\n".join(
+            (ROOT / part).read_text(encoding="utf-8")
+            for part in ("setup.py", "setup_views.py", "setup_shared.py")
+        )
     return (ROOT / name).read_text(encoding="utf-8")
 
 
@@ -58,5 +63,5 @@ def test_world_mode_contract_owns_persistence_identifiers():
 def test_setup_consumes_profile_signature_contract_directly():
     setup = source("setup.py")
 
-    assert "from profile_signature_contracts import (" in setup
-    assert "from profile_signatures import (" not in setup
+    assert "from profile_signature_contracts import" in setup
+    assert "from profile_signatures import" not in setup

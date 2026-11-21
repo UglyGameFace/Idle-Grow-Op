@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = (ROOT / "main.py").read_text(encoding="utf-8")
 MODULE = (ROOT / "notification_preferences.py").read_text(encoding="utf-8")
-SETUP = (ROOT / "setup.py").read_text(encoding="utf-8")
+SETUP = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("setup.py", "setup_views.py", "setup_shared.py"))
 TASKS = (ROOT / "tasks.py").read_text(encoding="utf-8")
 MIGRATION = (ROOT / "migrations/001_guild_scoped_persistence.sql").read_text(
     encoding="utf-8"
