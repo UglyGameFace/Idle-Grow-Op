@@ -1,5 +1,6 @@
 import discord
 from discord.ext import commands
+from responder import GameResponder
 
 from casino_contracts import blackjack_escrow_amount
 from persistence_context import GuildContextRequired, require_guild_id
@@ -121,10 +122,12 @@ class Progression(commands.Cog):
     @commands.hybrid_command(name="growdaily", aliases=["daily", "checkin", "claim"])
     async def growdaily(self, ctx):
         """Claim the server-local daily grow reward."""
+        ctx = GameResponder.from_context(ctx)
         await self._claim_daily(ctx)
 
     @commands.hybrid_command(name="growquests", aliases=["quests", "dq", "dailyquests"])
     async def growquests(self, ctx):
+        ctx = GameResponder.from_context(ctx)
         scope, profile = await self._profile(ctx)
         async with self.bot.db.scope_lock(scope.scope_id):
             refreshed = ensure_daily_quests(profile, user_id=ctx.author.id)
@@ -153,6 +156,7 @@ class Progression(commands.Cog):
 
     @commands.hybrid_command(name="growachievements", aliases=["achievements", "achs", "ach"])
     async def growachievements(self, ctx):
+        ctx = GameResponder.from_context(ctx)
         scope, profile = await self._profile(ctx)
         async with self.bot.db.scope_lock(scope.scope_id):
             ensure_progression(profile)
@@ -214,6 +218,7 @@ class Progression(commands.Cog):
     @commands.hybrid_command(name="prestige")
     async def prestige(self, ctx):
         """Reset your save for a permanent prestige bonus (level 50+)."""
+        ctx = GameResponder.from_context(ctx)
         scope, profile = await self._profile(ctx)
         current = prestige_level(profile)
         bonus = int(round((prestige_multiplier(profile) - 1) * 100))
@@ -243,6 +248,7 @@ class Progression(commands.Cog):
 
     @commands.hybrid_command(name="growlevel", aliases=["level", "lvl", "rank"])
     async def growlevel(self, ctx):
+        ctx = GameResponder.from_context(ctx)
         _, profile = await self._profile(ctx)
         level = max(1, int(profile.get("level", 1)))
         xp = max(0, int(profile.get("xp", 0)))

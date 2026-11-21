@@ -6,6 +6,7 @@ from typing import Any
 
 import discord
 from discord.ext import commands
+from responder import GameResponder
 
 from persistence_context import GuildContextRequired, require_guild_id
 from world_mode_contracts import (
@@ -683,6 +684,7 @@ class WorldModes(commands.Cog):
     )
     @commands.guild_only()
     async def world_mode(self, ctx: commands.Context) -> None:
+        ctx = GameResponder.from_context(ctx)
         try:
             guild_id = require_guild_id(ctx)
         except GuildContextRequired as exc:

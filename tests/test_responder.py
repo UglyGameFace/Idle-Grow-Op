@@ -97,6 +97,27 @@ def test_responder_from_context_delegates_send_and_cooldown():
     asyncio.run(scenario())
 
 
+def test_responder_defer_reflects_the_wrapped_invocation():
+    # Interaction-backed (hub path): the dispatcher already deferred, so
+    # there is no defer to offer — callbacks probing for one must see None.
+    responder = GameResponder(SimpleNamespace(), _interaction(), SimpleNamespace())
+    assert responder.defer is None
+    # Context-backed (slash path): the real Context's defer shows through.
+    defer = AsyncMock()
+    ctx = SimpleNamespace(
+        bot=SimpleNamespace(),
+        interaction=None,
+        author=SimpleNamespace(id=42),
+        guild=SimpleNamespace(id=123),
+        channel=SimpleNamespace(id=456),
+        command=None,
+        defer=defer,
+        send=AsyncMock(),
+    )
+    wrapped = GameResponder.from_context(ctx)
+    assert wrapped.defer is defer
+
+
 def test_responder_reset_cooldown_uses_command_buckets():
     from crime import Crime
 

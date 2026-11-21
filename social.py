@@ -3,6 +3,7 @@ import time
 
 import discord
 from discord.ext import commands
+from responder import GameResponder
 
 from economy_integrity import calculate_crew_power, require_positive_amount
 from persistence_context import GuildContextRequired, require_guild_id
@@ -60,6 +61,7 @@ class Social(commands.Cog):
 
     @commands.hybrid_command(name="profile", aliases=["me", "stats"])
     async def profile(self, ctx, target: discord.Member = None):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         target = target or ctx.author
         signatures = self.bot.get_cog("ProfileSignatures")
@@ -118,6 +120,7 @@ class Social(commands.Cog):
 
     @commands.hybrid_group(invoke_without_command=True, aliases=["c"])
     async def crew(self, ctx):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
@@ -132,6 +135,7 @@ class Social(commands.Cog):
 
     @crew.command(name="create")
     async def crew_create(self, ctx, *, name: str):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
@@ -179,6 +183,7 @@ class Social(commands.Cog):
 
     @crew.command(name="join")
     async def crew_join(self, ctx, crew_id: str):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
@@ -209,6 +214,7 @@ class Social(commands.Cog):
 
     @crew.command(name="leave")
     async def crew_leave(self, ctx):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
@@ -288,6 +294,7 @@ class Social(commands.Cog):
 
     @crew.command(name="info")
     async def crew_info(self, ctx, crew_id: str = None):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
@@ -316,6 +323,7 @@ class Social(commands.Cog):
 
     @crew.command(name="deposit")
     async def crew_deposit(self, ctx, amount: int):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
@@ -355,6 +363,7 @@ class Social(commands.Cog):
 
     @crew.command(name="withdraw")
     async def crew_withdraw(self, ctx, amount: int):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
@@ -395,6 +404,7 @@ class Social(commands.Cog):
     @crew.command(name="war")
     @commands.cooldown(1, 3600, commands.BucketType.guild)
     async def crew_war(self, ctx):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
@@ -492,6 +502,7 @@ class Social(commands.Cog):
 
     @commands.hybrid_command(name="district")
     async def district(self, ctx):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
