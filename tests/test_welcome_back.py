@@ -99,3 +99,20 @@ def test_welcome_back_stamps_login_and_only_summarizes_after_an_hour():
         assert fresh["last_login"] > 0
 
     asyncio.run(scenario())
+
+
+def test_summary_notes_a_hot_strain_but_market_alone_is_not_a_summary():
+    profile = make_default_profile()
+    profile["last_daily_claim"] = _today()
+    profile["plants"] = [{"strain": "schwag", "ready_at": NOW - 5}]
+    world = {"strain_prices": {"gelato": 1.62, "schwag": 0.95}}
+
+    summary = _welcome_back_summary(profile, world, now=NOW, away_seconds=3 * 3600)
+    assert "Gelato #33" in summary
+    assert "162%" in summary
+    assert "/market" in summary
+
+    # Nothing finished and the daily is claimed: a hot market on its own
+    # does not manufacture a welcome-back panel.
+    profile["plants"] = []
+    assert _welcome_back_summary(profile, world, now=NOW, away_seconds=3 * 3600) is None

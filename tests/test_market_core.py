@@ -51,7 +51,7 @@ def test_surge_and_crash_rolls_and_mover_reporting():
     assert strain_price_multiplier(world, mover["strain"]) == mover["to"]
 
     world = {}
-    mover = advance_strain_prices(world, rng=ScriptedRng(0.015))
+    mover = advance_strain_prices(world, rng=ScriptedRng(0.001))
     assert mover is not None
     assert mover["to"] <= 0.72
 
