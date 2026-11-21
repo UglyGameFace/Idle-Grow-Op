@@ -217,6 +217,12 @@ def check_achievements(profile: dict) -> list[dict]:
     return unlocked
 
 
+def daily_claimed_today(profile: dict) -> bool:
+    """True when the profile's daily grow reward was already claimed today."""
+
+    return profile.get("last_daily_claim") == _today()
+
+
 def claim_daily(
     profile: dict,
     *,

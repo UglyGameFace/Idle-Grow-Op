@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import economy as economy_module
+from utils import normalize_profile_inventory
 from economy import (
     Economy,
     ShopCategorySelect,
@@ -21,7 +22,7 @@ class MemoryDatabase:
         self.dirty.add((int(scope_id), int(user_id)))
 
 
-def test_inventory_command_shows_legacy_items_without_duplicate_counts():
+def test_inventory_command_shows_items_after_load_time_migration():
     async def scenario():
         cog = Economy(SimpleNamespace())
         legacy = {
@@ -33,6 +34,16 @@ def test_inventory_command_shows_legacy_items_without_duplicate_counts():
             "inventory": ["schwag seed"],
             "items": {"clay pot": 2},
         }
+        # The scoped database manager migrates legacy lists at load time;
+        # commands only ever see the canonical items map afterwards.
+        assert normalize_profile_inventory(legacy) is True
+        assert "inventory" not in legacy
+        assert legacy["items"] == {"schwag seed": 2, "clay pot": 1}
+        # A profile carrying both shapes keeps everything: list entries
+        # merge into the items map instead of being silently dropped.
+        assert normalize_profile_inventory(current) is True
+        assert current["items"] == {"clay pot": 2, "schwag seed": 1}
+
         scope = SimpleNamespace(emoji="🏙️", label="Current Server World")
         ctx = SimpleNamespace(
             author=SimpleNamespace(name="Tester"),
@@ -45,15 +56,13 @@ def test_inventory_command_shows_legacy_items_without_duplicate_counts():
         assert embed.fields[1].name == "📦 Items"
         assert "Schwag Seed**: x2" in embed.fields[1].value
         assert "Clay Pot**: x1" in embed.fields[1].value
-        assert legacy["items"] == {"schwag seed": 2, "clay pot": 1}
 
         ctx.send.reset_mock()
         cog._profile = AsyncMock(return_value=(scope, current))
         await Economy.inventory.callback(cog, ctx)
         embed = ctx.send.await_args.kwargs["embed"]
         assert "Clay Pot**: x2" in embed.fields[1].value
-        assert "Schwag Seed" not in embed.fields[1].value
-        assert current["items"] == {"clay pot": 2}
+        assert "Schwag Seed**: x1" in embed.fields[1].value
 
     asyncio.run(scenario())
 
@@ -189,6 +198,7 @@ def test_legacy_inventory_pot_upgrade_cannot_bypass_maximum_limit():
             "inventory": ["clay pot", "clay pot", "clay pot"],
             "max_pots": 6,
         }
+        normalize_profile_inventory(profile)
 
         ok, message = await cog._purchase_item(
             scope, profile, 42, "clay pot",
@@ -235,6 +245,7 @@ def test_legacy_pot_upgrade_below_limit_preserves_existing_count(monkeypatch):
             "stats": {},
             "achievements": [],
         }
+        normalize_profile_inventory(profile)
         monkeypatch.setattr(economy_module, "add_progress", lambda *args, **kwargs: None)
         monkeypatch.setattr(economy_module, "check_achievements", lambda *args, **kwargs: [])
 

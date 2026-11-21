@@ -401,11 +401,9 @@ def _grow_summary(profile: dict[str, Any], world: dict[str, Any]) -> str:
 
 
 def _inventory_summary(profile: dict[str, Any]) -> str:
-    inventory = profile.get("inventory")
     items = profile.get("items")
     flower = profile.get("flower_stash")
     concentrates = profile.get("concentrates")
-    inventory_count = len(inventory) if isinstance(inventory, list) else 0
     item_count = (
         sum(max(0, _safe_int(value)) for value in items.values())
         if isinstance(items, dict)
@@ -422,7 +420,7 @@ def _inventory_summary(profile: dict[str, Any]) -> str:
         else 0
     )
     return (
-        f"{inventory_count + item_count} items • "
+        f"{item_count} items • "
         f"{flower_count:,}g flower • {concentrate_count:,}g concentrates"
     )
 

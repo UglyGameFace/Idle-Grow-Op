@@ -529,8 +529,6 @@ class Economy(commands.Cog):
     @commands.hybrid_command(name="inventory", aliases=["inv", "bag", "stash"])
     async def inventory(self, ctx):
         scope, user = await self._profile(ctx)
-        # The inventory view must agree with the canonical Grow/Shop reader
-        # for profiles whose items still live in the legacy inventory list.
         items = _inv_dict(user)
         flower = user.get("flower_stash", {})
         concentrates = user.get("concentrates", {})
@@ -719,9 +717,6 @@ class Economy(commands.Cog):
                 purchase_error = f"💸 You need **${total_cost - balance:,}** more."
             new_capacity = None
             if purchase_error is None and item.get("type") == "pot_upgrade":
-                # The upgrade validator reads the current items map. Migrate
-                # list-only legacy inventories first or they can exceed limits.
-                inv_get(user, clean_name)
                 try:
                     new_capacity = pot_upgrade_capacity(user, clean_name, POT_UPGRADE_LIMITS)
                 except ValueError:

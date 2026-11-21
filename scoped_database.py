@@ -15,6 +15,7 @@ from persistence_scope import (
 )
 from persistence_store import FlushResult, ScopedRecordStore
 from progression_core import reconcile_level_xp
+from utils import normalize_profile_inventory
 from world_mode_contracts import (
     PLAYER_MODE_SELECTION_KEY,
     WORLD_MODE_CONFIG_KEY,
@@ -55,7 +56,6 @@ def make_default_profile() -> dict[str, Any]:
         "heat": 0,
         "jail_until": 0,
         "items": {},
-        "inventory": [],
         "flower_stash": {},
         "concentrates": {},
         "plants": [],
@@ -73,7 +73,6 @@ def make_default_profile() -> dict[str, Any]:
         "settings": {"notifications": True},
         GUILD_PRIVACY_KEY: default_guild_privacy(),
         "daily_quests": [],
-        "last_daily": 0,
         "last_login": 0,
     }
 
@@ -200,6 +199,9 @@ class ScopedDatabaseManager:
             reconcile_level_xp(profile)
             if (profile.get("level"), profile.get("xp")) != before_progression:
                 self.store.mark_dirty(key)
+
+        if not was_cached and normalize_profile_inventory(profile):
+            self.store.mark_dirty(key)
 
         if not self.lock.locked() and reconcile_expired_casino_escrow(
             profile,
