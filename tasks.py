@@ -7,6 +7,8 @@ from discord.ext import commands, tasks
 
 from automation import automation_active, run_automation
 from guild_config import ANNOUNCEMENT_CHANNEL_KEY, GAME_CHANNEL_KEY, WORLD_SETTINGS_KEY
+from health_alerts import LoopHealthMonitor
+from market_core import advance_strain_prices
 from plant_lifecycle import plant_is_ready
 from notification_preferences import (
     ANNOUNCEMENT_ROLE_KEY,
@@ -69,6 +71,30 @@ class _WorldGuildProxy:
 class Tasks(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
+        self._health = LoopHealthMonitor()
+
+    async def _note_loop_result(self, loop_name: str, ok: bool) -> None:
+        """Record a loop outcome; DM the bot owner when failures persist.
+
+        Alert delivery itself is best-effort: a closed DM or a Discord
+        hiccup must never break the loop it is reporting on.
+        """
+        if not self._health.record(loop_name, ok):
+            return
+        failures = self._health.consecutive_failures(loop_name)
+        try:
+            info = await self.bot.application_info()
+            owner = getattr(info, "owner", None)
+            if owner is None:
+                return
+            await owner.send(
+                f"⚠️ **Stoney Baloney health alert:** the `{loop_name}` background loop "
+                f"has failed **{failures} times in a row**. The bot is still online and "
+                "the loop keeps retrying on its normal schedule, but something needs a "
+                "look — the details are in the bot's error logs."
+            )
+        except Exception:
+            logger.exception("Failed to deliver owner health alert for %s", loop_name)
 
     async def cog_load(self):
         """Start scheduled loops through discord.py's native cog lifecycle."""
@@ -136,6 +162,9 @@ class Tasks(commands.Cog):
             await self._game_cycle_once()
         except Exception:
             logger.exception("Scheduled game cycle failed; the next iteration will still run")
+            await self._note_loop_result("game_cycle", False)
+        else:
+            await self._note_loop_result("game_cycle", True)
 
     async def _game_cycle_once(self):
         local_guilds, open_world_guilds = await self._active_cycle_guilds()
@@ -372,6 +401,9 @@ class Tasks(commands.Cog):
             logger.exception(
                 "Scheduled notification check failed; the next iteration will still run"
             )
+            await self._note_loop_result("notification_check", False)
+        else:
+            await self._note_loop_result("notification_check", True)
 
     async def _notification_check_once(self):
         local_guilds, open_world_guilds = await self._active_cycle_guilds()
@@ -602,6 +634,9 @@ class Tasks(commands.Cog):
             await self._status_cycle_once()
         except Exception:
             logger.exception("Scheduled status cycle failed; the next iteration will still run")
+            await self._note_loop_result("status_cycle", False)
+        else:
+            await self._note_loop_result("status_cycle", True)
 
     async def _status_cycle_once(self):
         server_count = len(self.bot.guilds)
@@ -619,4 +654,3 @@ class Tasks(commands.Cog):
 
 async def setup(bot):
     await bot.add_cog(Tasks(bot))
-from market_core import advance_strain_prices
