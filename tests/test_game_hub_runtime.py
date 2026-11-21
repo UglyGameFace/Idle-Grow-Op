@@ -11,7 +11,7 @@ from farming import Farming
 
 from game_hub import (
     GameHub,
-    HubInteractionContext,
+    GameResponder,
     CASINO_GAMES,
     GameHubView,
     HubActionModal,
@@ -156,7 +156,7 @@ def test_hub_context_send_omits_none_view_for_first_response_and_followup():
                     followup=followup,
                     original_response=AsyncMock(return_value=original),
                 )
-                ctx = HubInteractionContext(
+                ctx = GameResponder(
                     SimpleNamespace(), interaction, SimpleNamespace()
                 )
                 sent = await ctx.send(
@@ -199,7 +199,7 @@ def test_world_mode_command_through_hub_handles_non_choice_none_view(monkeypatch
         database = SimpleNamespace(get_world=AsyncMock(return_value={}))
         bot = SimpleNamespace(db=database)
         # This is the real command callback routed through the real
-        # HubInteractionContext used by the Game Hub command dispatcher.
+        # GameResponder used by the Game Hub command dispatcher.
         monkeypatch.setattr(
             world_modes,
             "build_player_mode_embed",
@@ -221,7 +221,7 @@ def test_world_mode_command_through_hub_handles_non_choice_none_view(monkeypatch
             response=Response(),
             followup=SimpleNamespace(send=send),
         )
-        ctx = HubInteractionContext(bot, interaction, WorldModes.world_mode)
+        ctx = GameResponder(bot, interaction, WorldModes.world_mode)
         await WorldModes.world_mode.callback(WorldModes(bot), ctx)
 
         database.get_world.assert_awaited_once_with(123)
@@ -353,7 +353,7 @@ def test_component_hub_action_uses_context_checks_not_hybrid_baton():
 
         await view.run_command(interaction, "help")
 
-        assert isinstance(probe.seen_check_context, HubInteractionContext)
+        assert isinstance(probe.seen_check_context, GameResponder)
         assert probe.callback_context is probe.seen_check_context
         assert followup.messages[0][0] == "ok"
         view.refresh_original.assert_awaited_once_with(interaction)

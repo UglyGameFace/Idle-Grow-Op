@@ -28,7 +28,7 @@ from hub_components import (
     HubSeedSelect,
     HubStealTargetSelect,
 )
-from hub_context import HubInteractionContext
+from responder import GameResponder
 from hub_shared import (
     CASINO_GAMES,
     HUB_PAGES,
@@ -57,9 +57,9 @@ from world_modes import effective_pot_capacity, resolve_game_scope
 
 logger = logging.getLogger(__name__)
 
-# Public surface: the hub's components, context adapter, and shared
-# constants live in hub_components / hub_context / hub_shared; they are
-# re-exported here so existing imports (and the test suite) keep working.
+# Public surface: the hub's components and shared constants live in
+# hub_components / hub_shared (the command responder lives in responder.py);
+# they are re-exported here so existing imports (and the test suite) keep working.
 __all__ = [
     "CASINO_GAMES",
     "GameHub",
@@ -77,7 +77,7 @@ __all__ = [
     "HubCrewDepositModal",
     "HubCrewWithdrawModal",
     "HubCrewJoinModal",
-    "HubInteractionContext",
+    "GameResponder",
     "HubLaunderModal",
     "HubPageSelect",
     "HubPlantQuantitySelect",
@@ -660,7 +660,7 @@ class GameHubView(discord.ui.View):
 
         if not interaction.response.is_done():
             await interaction.response.defer(ephemeral=True, thinking=True)
-        ctx = HubInteractionContext(self.cog.bot, interaction, command)
+        ctx = GameResponder(self.cog.bot, interaction, command)
         try:
             # Hub actions originate from component/modal interactions, not slash-command
             # invocations. HybridCommand.can_run() switches to discord.py's app-command
@@ -669,7 +669,7 @@ class GameHubView(discord.ui.View):
             # Run the normal Command check pipeline explicitly against our restricted context.
             if not await commands.Command.can_run(command, ctx):
                 raise commands.CheckFailure("command check failed")
-            command._prepare_cooldowns(ctx)
+            ctx.prepare_cooldowns(command)
             await command.callback(command.cog, ctx, **kwargs)
         except commands.CommandOnCooldown as exc:
             await interaction.followup.send(
@@ -684,7 +684,7 @@ class GameHubView(discord.ui.View):
             )
             return
         except Exception as exc:
-            # Command callbacks execute inside this adapter, not discord.py's
+            # Command callbacks execute through this responder, not discord.py's
             # View.on_error(). Use the same response-first reporting path as
             # the Game Hub and Shop component handlers.
             return await report_player_ui_error(
