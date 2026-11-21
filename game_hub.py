@@ -44,6 +44,7 @@ from persistence_context import GuildContextRequired, require_guild_id
 from plant_lifecycle import MAX_PLANTS_PER_ACTION, plant_is_ready, plant_ready_at
 from progression_core import (
     PRESTIGE_REQUIRED_LEVEL,
+    daily_claimed_today,
     prestige_level,
     prestige_multiplier,
     xp_needed_for_level,
@@ -887,6 +888,44 @@ class GameHubView(discord.ui.View):
         self.stop()
 
 
+WELCOME_BACK_MIN_AWAY_SECONDS = 3600.0
+
+
+def _format_away(seconds: float) -> str:
+    total_minutes = max(1, int(seconds // 60))
+    days, remainder = divmod(total_minutes, 24 * 60)
+    hours, minutes = divmod(remainder, 60)
+    if days:
+        return f"{days}d {hours}h"
+    if hours:
+        return f"{hours}h {minutes}m"
+    return f"{minutes}m"
+
+
+def _welcome_back_summary(profile: dict, world: dict, *, now: float, away_seconds: float) -> str | None:
+    """What finished while the player was away, or None when nothing did."""
+    ready_plants = sum(
+        1
+        for plant in profile.get("plants", []) or []
+        if isinstance(plant, dict) and plant_is_ready(profile, world, plant, now=now)
+    )
+    finished_batches = sum(
+        1
+        for item in profile.get("processing_queue", []) or []
+        if isinstance(item, dict) and now >= float(item.get("finish_time", now + 1))
+    )
+    parts = []
+    if ready_plants:
+        parts.append(f"🌱 **{ready_plants} plant(s)** ready to harvest")
+    if finished_batches:
+        parts.append(f"⚗️ **{finished_batches} lab batch(es)** finished processing")
+    if not daily_claimed_today(profile):
+        parts.append("☀️ Your **daily reward** is ready to claim")
+    if not parts:
+        return None
+    return f"You were away for **{_format_away(away_seconds)}**.\n" + "\n".join(parts)
+
+
 class GameHub(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
@@ -904,6 +943,29 @@ class GameHub(commands.Cog):
         profile = await self.bot.db.get_profile(scope.scope_id, int(user_id))
         world = await self.bot.db.get_world(scope.scope_id)
         return scope, profile, world
+
+    async def _welcome_back(self, scope, profile: dict, world: dict, user_id: int) -> str | None:
+        """Summarize what finished while the player was away; stamp the visit.
+
+        ``last_login`` tracks the last time the player opened the game
+        panel. Opening it after an hour or more away surfaces a summary
+        of everything that finished in the meantime (the idle-game
+        welcome-back moment); every open re-stamps the visit.
+        """
+        now = time.time()
+        raw_last_login = profile.get("last_login")
+        last_login = float(raw_last_login) if isinstance(raw_last_login, (int, float)) else 0.0
+        away = now - last_login if last_login > 0 else 0.0
+        summary = (
+            _welcome_back_summary(profile, world, now=now, away_seconds=away)
+            if away >= WELCOME_BACK_MIN_AWAY_SECONDS
+            else None
+        )
+        if away >= 60 or last_login <= 0:
+            async with self.bot.db.scope_lock(scope.scope_id):
+                profile["last_login"] = now
+                self.bot.db.mark_profile_dirty(scope.scope_id, int(user_id))
+        return summary
 
     def build_embed(
         self,
@@ -1195,10 +1257,14 @@ class GameHub(commands.Cog):
             interaction.guild_id,
             interaction.user.id,
         )
+        welcome = await self._welcome_back(scope, profile, world, interaction.user.id)
         view = GameHubView(self, interaction.user.id, interaction.guild_id)
         view.rebuild(scope, profile, world)
+        embed = self.build_embed(scope, profile, world)
+        if welcome is not None:
+            embed.insert_field_at(0, name="🌿 While You Were Away", value=welcome, inline=False)
         view.message = await interaction.edit_original_response(
-            embed=self.build_embed(scope, profile, world),
+            embed=embed,
             view=view,
         )
 
@@ -1209,18 +1275,22 @@ class GameHub(commands.Cog):
             await ctx.defer(ephemeral=True)
 
         scope, profile, world = await self.state(guild_id, ctx.author.id)
+        welcome = await self._welcome_back(scope, profile, world, ctx.author.id)
         view = GameHubView(self, ctx.author.id, guild_id)
         view.rebuild(scope, profile, world)
+        embed = self.build_embed(scope, profile, world)
+        if welcome is not None:
+            embed.insert_field_at(0, name="🌿 While You Were Away", value=welcome, inline=False)
 
         if interaction is not None:
             view.message = await interaction.edit_original_response(
-                embed=self.build_embed(scope, profile, world),
+                embed=embed,
                 view=view,
             )
             return
 
         view.message = await ctx.send(
-            embed=self.build_embed(scope, profile, world),
+            embed=embed,
             view=view,
         )
 
