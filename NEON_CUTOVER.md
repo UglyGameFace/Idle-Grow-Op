@@ -7,6 +7,12 @@
   3 global accounts, 42 guild profiles, 3 guild worlds.
 - Keep original Supabase records intact during rollback window.
 - No Discloud changes occur when the adapter PR is merged.
+- **Update (PR #57, 2026-11-20):** the Supabase backend code has been
+  removed. Neon is the sole backend in code; the bot refuses to start
+  without `IDLE_NEON_DATABASE_URL`, and any `IDLE_PERSISTENCE_BACKEND`
+  value other than `neon` is a configuration error. The Supabase
+  records above still exist untouched as a data archive, but rolling
+  back to them would require restoring the pre-#57 code as well.
 
 ## Discloud configuration
 Store the *direct* Neon PostgreSQL connection string as an environment secret
@@ -14,10 +20,9 @@ named \`IDLE_NEON_DATABASE_URL\`. Use the connection string from the Neon
 Console's Connect screen for database \`idle_grow_op\`, with TLS required.
 **Never commit or paste that password into GitHub.**
 
-When ready for cutover, set \`IDLE_PERSISTENCE_BACKEND=neon\` on the Idle Grow
-Discloud app. When omitted the existing Supabase backend remains selected.
-If Neon startup fails, the bot refuses to start; it never writes to a stale
-Supabase fallback. The old secrets may be retained temporarily for rollback.
+`IDLE_PERSISTENCE_BACKEND=neon` is the only accepted value (it is also
+the default when omitted). If Neon startup fails, the bot refuses to
+start; there is no fallback backend in the code.
 
 ## Before starting the bot
 1. Stop any active Idle Grow process or write job on the old database.
