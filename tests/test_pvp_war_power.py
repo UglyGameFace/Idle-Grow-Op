@@ -108,6 +108,9 @@ def test_veteran_crew_beats_alt_army_for_the_district():
         assert database.world["district"]["owner_crew_id"] == "vets"
         message = ctx.sent[-1][0][0]
         assert "WAR" in message and "power" in message
+        commander = database.profiles[(123, 42)]
+        assert commander["stats"]["wars_won"] == 1
+        assert "first_war" in commander["achievements"]
 
     asyncio.run(scenario())
 

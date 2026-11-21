@@ -426,6 +426,14 @@ class Social(commands.Cog):
                                             "expires_at": now + 86400,
                                         }
                                     )
+                                    war_stats = user.setdefault("stats", {})
+                                    war_stats["wars_won"] = (
+                                        max(0, int(war_stats.get("wars_won", 0))) + 1
+                                    )
+                                    check_achievements(user)
+                                    self.bot.db.mark_profile_dirty(
+                                        scope.scope_id, ctx.author.id
+                                    )
                                 self.bot.db.mark_world_dirty(scope.scope_id)
 
         if war_error:

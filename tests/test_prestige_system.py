@@ -160,8 +160,12 @@ def test_prestige_command_and_confirm_flow():
         await cog._apply_prestige(interaction, view)
 
         assert profile["prestige"] == 2
-        assert profile["level"] == 1
-        assert profile["grams"] == 500
+        # The fresh save starts at level 1 with $500, then the ⭐ Reborn
+        # check pays its reward in: first_prestige unlocks for $25,000
+        # plus a 5,000 XP head start (prestige-scaled curve → level 7).
+        assert profile["level"] == 7
+        assert profile["grams"] == 500 + 25_000
+        assert "first_prestige" in profile["achievements"]
         assert database.dirty == [(123, 42)]
         edit = interaction.response.edits[-1]
         assert "Prestige 2" in edit["embed"].description
