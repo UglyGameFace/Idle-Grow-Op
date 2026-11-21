@@ -5,7 +5,7 @@ from discord.ext import commands
 
 from persistence_context import GuildContextRequired, require_guild_id
 from plant_lifecycle import MAX_PLANTS_PER_ACTION, plant_is_ready, stamp_plant_ready_at
-from progression_core import add_progress, check_achievements
+from progression_core import add_progress, check_achievements, daily_claimed_today
 from world_modes import (
     effective_market_multiplier,
     effective_pot_capacity,
@@ -103,9 +103,7 @@ class Quick(commands.Cog):
     async def cooldowns(self, ctx):
         scope, profile, world = await self._scope(ctx)
         now = time.time()
-        last_daily = float(profile.get("last_daily", 0) or 0)
-        remaining = 86_400 - (now - last_daily)
-        daily = "✅ **READY**" if remaining <= 0 else f"⏳ {int(remaining // 3600)}h {int((remaining % 3600) // 60)}m"
+        daily = "⏳ **Claimed today**" if daily_claimed_today(profile) else "✅ **READY**"
         jail_remaining = max(0, _safe_int(jail_left_seconds(profile)))
         jail = "🔓 Free" if not jail_remaining else f"🔒 {jail_remaining // 60}m {jail_remaining % 60}s"
         embed = discord.Embed(title="⏱️ Timers", color=discord.Color.blue())

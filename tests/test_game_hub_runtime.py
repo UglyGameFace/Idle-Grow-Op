@@ -29,7 +29,7 @@ from game_hub import (
     SAFE_HUB_COMMANDS,
     _keno_bet_token,
 )
-from utils import CONCENTRATE_TYPES
+from utils import CONCENTRATE_TYPES, normalize_profile_inventory
 from world_modes import GameScope, MODE_SERVER, POLICY_SERVER, new_world_mode_config
 
 
@@ -977,7 +977,7 @@ def test_grow_page_bulk_quantity_tracks_selected_seed_and_available_pots():
 
 def test_grow_page_shows_legacy_inventory_seeds_accepted_by_plant_command():
     # Legacy profiles can still have only the pre-items inventory list.
-    # The canonical inv_get() reader migrates that list when first accessed.
+    # The database manager migrates that list into items at load time.
     profile = {
         "grams": 500,
         "level": 1,
@@ -986,6 +986,7 @@ def test_grow_page_shows_legacy_inventory_seeds_accepted_by_plant_command():
         "inventory": ["schwag seed", "schwag seed", "mexican brick seed"],
         "max_pots": 3,
     }
+    normalize_profile_inventory(profile)
     view = GameHubView(SimpleNamespace(), 42, 123, page="grow")
     view.selected_seed = "schwag"
     view.rebuild(scope(), profile, {})
@@ -1033,6 +1034,8 @@ def test_game_hub_plants_legacy_seed_through_real_command_path():
 
         async def get_profile(self, scope_id, user_id):
             assert (scope_id, user_id) == (123, 42)
+            # Mirror the real manager: legacy lists migrate at load time.
+            normalize_profile_inventory(self.profile)
             return self.profile
 
         async def get_world(self, scope_id):
@@ -1067,6 +1070,9 @@ def test_game_hub_plants_legacy_seed_through_real_command_path():
         game_hub = GameHub(bot)
         view = GameHubView(game_hub, 42, 123, page="grow")
         view.selected_seed = "schwag"
+        # The real manager migrates the legacy list when the profile loads,
+        # before any view is built from it.
+        normalize_profile_inventory(database.profile)
         view.rebuild(scope(), database.profile, database.world)
         assert _button(view, "Plant Selected").disabled is False
 

@@ -58,14 +58,6 @@ class Progression(commands.Cog):
         """Claim the server-local daily grow reward."""
         await self._claim_daily(ctx)
 
-    @commands.hybrid_command(name="growclaim")
-    async def growclaim(self, ctx):
-        await self._claim_daily(ctx)
-
-    @commands.hybrid_command(name="growcheckin")
-    async def growcheckin(self, ctx):
-        await self._claim_daily(ctx)
-
     @commands.hybrid_command(name="growquests", aliases=["quests", "dq", "dailyquests"])
     async def growquests(self, ctx):
         scope, profile = await self._profile(ctx)

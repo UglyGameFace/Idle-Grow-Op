@@ -98,16 +98,36 @@ def _norm_item_key(key):
     return str(key or "").lower().strip().replace("_", " ")
 
 
+def normalize_profile_inventory(user) -> bool:
+    """Merge a legacy ``inventory`` name list into the ``items`` count map.
+
+    Pre-``items`` profiles stored one list entry per physical item. The
+    scoped database manager runs this once when such a profile is loaded:
+    every list entry is added to ``items`` (never dropped, even when an
+    ``items`` map already exists) and the legacy key is removed. Returns
+    True when the profile was changed.
+    """
+
+    raw = user.get("inventory")
+    if not isinstance(raw, list):
+        return False
+    items = user.get("items")
+    if not isinstance(items, dict):
+        items = {}
+        user["items"] = items
+    for entry in raw:
+        normalized = _norm_item_key(entry)
+        if normalized:
+            items[normalized] = int(items.get(normalized) or 0) + 1
+    user.pop("inventory", None)
+    return True
+
+
 def _inv_dict(user):
     current = user.get("items")
     if isinstance(current, dict):
         return current
     inventory = {}
-    raw = user.get("inventory")
-    if isinstance(raw, list):
-        for item in raw:
-            normalized = _norm_item_key(item)
-            inventory[normalized] = inventory.get(normalized, 0) + 1
     user["items"] = inventory
     return inventory
 

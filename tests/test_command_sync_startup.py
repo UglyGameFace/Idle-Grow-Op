@@ -58,8 +58,6 @@ ADVERTISED_PUBLIC_COMMAND_PATHS = {
     "conc",
     "lab",
     "growdaily",
-    "growclaim",
-    "growcheckin",
     "growquests",
     "growachievements",
     "growlevel",
@@ -111,6 +109,8 @@ REMOVED_OR_NEVER_IMPLEMENTED_PUBLIC_PATHS = {
     "appeal",
     "bail",
     "sesh_setup",
+    "growclaim",
+    "growcheckin",
 }
 
 
