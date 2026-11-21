@@ -165,7 +165,8 @@ class IdleGrowBot(commands.Bot):
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
-intents.presences = True
+# The presences intent is intentionally off: nothing reads member
+# presence, and it is a privileged intent that costs gateway traffic.
 
 bot = IdleGrowBot(command_prefix="!", intents=intents, help_command=None)
 

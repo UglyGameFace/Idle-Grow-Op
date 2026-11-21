@@ -1,6 +1,10 @@
+import logging
 import time
 
 import discord
+
+
+logger = logging.getLogger(__name__)
 
 
 from game_data import GROWTH_CYCLES, WEATHER_TYPES
@@ -121,4 +125,4 @@ class SafeView(discord.ui.View):
         self.stop()
 
     async def on_error(self, interaction, error, item):
-        print(f"UI Error: {error}")
+        logger.error("UI Error: %s", error)

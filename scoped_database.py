@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import time
 from contextlib import asynccontextmanager
 from copy import deepcopy
@@ -43,6 +44,8 @@ FLUSH_INTERVAL_SECONDS = 10
 # evicted) and either idle past the TTL or beyond the size cap, coldest
 # first. Callers re-fetch through get_* after eviction, which reloads
 # the persisted copy.
+logger = logging.getLogger(__name__)
+
 CACHE_MAX_RECORDS = 1000
 CACHE_IDLE_SECONDS = 900.0
 
@@ -405,13 +408,13 @@ class ScopedDatabaseManager:
             await asyncio.sleep(self.flush_interval)
             try:
                 await self.flush()
-            except Exception as exc:
-                print(f"❌ Scoped persistence flush failed: {exc}")
+            except Exception:
+                logger.exception("Scoped persistence flush failed")
             try:
                 self.store.evict_idle(
                     now=time.monotonic(),
                     max_idle_seconds=CACHE_IDLE_SECONDS,
                     max_records=CACHE_MAX_RECORDS,
                 )
-            except Exception as exc:
-                print(f"❌ Scoped persistence cache eviction failed: {exc}")
+            except Exception:
+                logger.exception("Scoped persistence cache eviction failed")
