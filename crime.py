@@ -4,6 +4,7 @@ import time
 
 import discord
 from discord.ext import commands
+from responder import GameResponder
 
 from crime_integrity import (
     calculate_capped_loss,
@@ -183,6 +184,7 @@ class Crime(commands.Cog):
 
     @commands.hybrid_command(name="heist", aliases=["heists"])
     async def heist(self, ctx, mode: str = "solo", arg: str = None):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
@@ -527,6 +529,7 @@ class Crime(commands.Cog):
     @commands.hybrid_command(name="steal", aliases=["rob"])
     @commands.cooldown(1, 300, commands.BucketType.user)
     async def steal(self, ctx, target: discord.Member):
+        ctx = GameResponder.from_context(ctx)
         if target.id == ctx.author.id:
             return await ctx.send("❌ Robbing yourself?")
         guild_id = require_guild_id(ctx)
@@ -559,7 +562,7 @@ class Crime(commands.Cog):
                 try:
                     amount = calculate_robbery_transfer(wallet, random.uniform(0.05, 0.20))
                 except ValueError:
-                    ctx.command.reset_cooldown(ctx)
+                    ctx.reset_cooldown()
                     steal_error = "That player is too poor to rob."
                 else:
                     victim["grams"] = wallet - amount
@@ -596,6 +599,7 @@ class Crime(commands.Cog):
     @commands.hybrid_command(name="launder")
     @commands.cooldown(1, 30, commands.BucketType.user)
     async def launder(self, ctx, amount: str = "all"):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
@@ -605,10 +609,10 @@ class Crime(commands.Cog):
             dirty = max(0, int(user.get("dirty_cash", 0) or 0))
             heat = max(0, int(user.get("heat", 0) or 0))
             if dirty <= 0:
-                ctx.command.reset_cooldown(ctx)
+                ctx.reset_cooldown()
                 launder_error = "❌ You have no **Dirty Cash** to launder."
             elif heat >= 90:
-                ctx.command.reset_cooldown(ctx)
+                ctx.reset_cooldown()
                 launder_error = f"🚓 **Too Hot!** Heat is **{heat}%**. Let it cool down first."
             else:
                 raw = (amount or "all").strip().lower()
@@ -616,7 +620,7 @@ class Crime(commands.Cog):
                     requested = dirty if raw in ("all", "max", "*") else require_positive_amount(raw.replace(",", ""))
                     outcome = calculate_launder_outcome(requested, dirty_balance=dirty, fee_rate=0.20)
                 except ValueError as error:
-                    ctx.command.reset_cooldown(ctx)
+                    ctx.reset_cooldown()
                     launder_error = f"❌ {error}."
                 else:
                     user["dirty_cash"] = dirty - outcome.dirty_spent
@@ -642,6 +646,7 @@ class Crime(commands.Cog):
 
     @commands.hybrid_command(name="heat")
     async def heat(self, ctx):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
@@ -660,6 +665,7 @@ class Crime(commands.Cog):
 
     @commands.hybrid_command(name="heiststats", aliases=["hst"])
     async def heiststats(self, ctx, member: discord.Member = None):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         target = member or ctx.author
         scope = await resolve_game_scope(self.bot.db, guild_id, target.id)
@@ -674,6 +680,7 @@ class Crime(commands.Cog):
 
     @commands.hybrid_command(name="topheists", aliases=["lbheists"])
     async def topheists(self, ctx):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:

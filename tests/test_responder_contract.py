@@ -14,13 +14,19 @@ CONVERTED_COMMANDS = [
     "bid",
     "collect",
     "harvest",
+    "heat",
+    "heist",
+    "heiststats",
     "inventory",
     "lab",
+    "launder",
     "leaderboard",
     "plant",
     "process",
     "sell",
     "status",
+    "steal",
+    "topheists",
 ]
 
 
