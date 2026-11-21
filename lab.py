@@ -8,6 +8,7 @@ from discord.ext import commands
 from responder import GameResponder
 
 from economy_integrity import (
+    concentrate_unit_value,
     flower_required_for_output,
     require_positive_amount,
     reserve_flower,
@@ -261,7 +262,7 @@ class Lab(commands.Cog):
             if amount <= 0:
                 continue
             conc_data = CONCENTRATE_TYPES.get(conc_type, {"value_mult": 3.0})
-            base_total = 500 * float(conc_data.get("value_mult", 3.0)) * amount
+            base_total = concentrate_unit_value(conc_data.get("value_mult", 3.0)) * amount
             final_value = _lab_market_value(player, world, base_total, scope)
             total_value += final_value
             conc_lines.append(f"**{conc_type.title()}:** {amount}g (≈${final_value:,})")

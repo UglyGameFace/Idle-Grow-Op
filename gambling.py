@@ -254,6 +254,21 @@ class BlackjackView(discord.ui.View):
         await self._settle("win" if d > 21 or p > d else "tie" if p == d else "lose", self.bet * 2)
 
 
+def slots_payout(row, bet) -> int:
+    """Slots payout for one spin.
+
+    Three of a kind pays the symbol's table multiplier; an adjacent pair
+    pays 1.5x. Enumerated over all 125 rows the expected return is 0.84x
+    the bet (a 16% house edge). A previous version multiplied triples by
+    an extra 3, which priced the game at 1.56x — a money printer.
+    """
+    if len(set(row)) == 1:
+        return int(bet * SLOTS_PAYOUTS.get(row[0], 2))
+    if row[0] == row[1] or row[1] == row[2]:
+        return int(bet * 1.5)
+    return 0
+
+
 class Gambling(commands.Cog):
     """Guild-scoped Enterprise casino. Every wager settles atomically."""
 
@@ -367,8 +382,7 @@ class Gambling(commands.Cog):
         ctx = GameResponder.from_context(ctx)
         def resolve(bet):
             row = [random.choice(SLOTS_SYMBOLS) for _ in range(3)]
-            payout = int(bet * SLOTS_PAYOUTS.get(row[0], 2) * 3) if len(set(row)) == 1 else int(bet * 1.5) if row[0] == row[1] or row[1] == row[2] else 0
-            return {"payout": payout, "row": row}
+            return {"payout": slots_payout(row, bet), "row": row}
         result = await self._atomic_game(ctx, amount, "slots", resolve, min_bet=int(_cfg("slots_min_bet", 10)))
         if result:
             bet, data = result
@@ -458,7 +472,7 @@ class Gambling(commands.Cog):
         if result:
             wager,data=result; await ctx.send(f"🚀 Crashed at **{data['point']}x**. "+(f"✅ Cashed out **{_fmt_cash(data['payout'])}**." if data['payout'] else f"❌ Lost **{_fmt_cash(wager)}**."))
 
-    _WHEEL=[(0.0,8),(.5,10),(1.0,14),(1.5,10),(2.0,7),(3.0,4),(5.0,2),(10.0,1)]
+    _WHEEL=[(0.0,22),(.5,12),(1.0,9),(1.5,5),(2.0,4),(3.0,2),(5.0,1),(10.0,1)]
     @commands.hybrid_command(name="wheel", aliases=["spin"])
     async def wheel(self, ctx, bet: str="100"):
         ctx = GameResponder.from_context(ctx)
