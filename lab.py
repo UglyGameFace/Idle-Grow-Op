@@ -8,8 +8,11 @@ from discord.ext import commands
 from responder import GameResponder
 
 from economy_integrity import (
+    batch_input_value,
     concentrate_unit_value,
     flower_required_for_output,
+    merge_concentrate_quality,
+    stock_input_value,
     require_positive_amount,
     reserve_flower,
     restore_flower,
@@ -118,7 +121,8 @@ class Lab(commands.Cog):
                     inline=True,
                 )
             embed.set_footer(
-                text="Use /game → Lab to choose a concentrate and amount, or /process as a shortcut."
+                text="Concentrate value follows the flower you feed it — top-shelf flower makes top-shelf product. "
+                "Use /game → Lab to choose a concentrate and amount, or /process as a shortcut."
             )
             return await ctx.send(embed=embed)
 
@@ -184,6 +188,11 @@ class Lab(commands.Cog):
             color=0xE67E22,
         )
         embed.add_field(name="⏳ Time", value=f"{int(duration / 60)} minutes", inline=True)
+        embed.add_field(
+            name="🌿 Feed Value",
+            value=f"${batch_input_value(reservation):,.0f}/g flower",
+            inline=True,
+        )
         embed.set_footer(text="Collect from /game → Lab when ready, or use /collect.")
         await ctx.send(embed=embed)
 
@@ -196,6 +205,7 @@ class Lab(commands.Cog):
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
         now = time.time()
         collected: dict[str, int] = {}
+        quality_additions: list = []
 
         collect_error = None
         async with self.bot.db.scope_lock(scope.scope_id):
@@ -216,11 +226,13 @@ class Lab(commands.Cog):
                     remaining.append(item)
                     continue
                 collected[c_type] = collected.get(c_type, 0) + qty
+                quality_additions.append((c_type, qty, item.get("flower_sources")))
 
             if not collected:
                 collect_error = "⏳ No completed lab batches are ready to collect."
             else:
                 user["processing_queue"] = remaining
+                merge_concentrate_quality(user, quality_additions)
                 concentrates = user.setdefault("concentrates", {})
                 for c_type, qty in collected.items():
                     concentrates[c_type] = max(0, int(concentrates.get(c_type, 0))) + qty
@@ -262,7 +274,11 @@ class Lab(commands.Cog):
             if amount <= 0:
                 continue
             conc_data = CONCENTRATE_TYPES.get(conc_type, {"value_mult": 3.0})
-            base_total = concentrate_unit_value(conc_data.get("value_mult", 3.0)) * amount
+            base_total = concentrate_unit_value(
+                conc_data.get("value_mult", 3.0),
+                input_value=stock_input_value(player, conc_type, conc_data),
+                conc_data=conc_data,
+            ) * amount
             final_value = _lab_market_value(player, world, base_total, scope)
             total_value += final_value
             conc_lines.append(f"**{conc_type.title()}:** {amount}g (≈${final_value:,})")
