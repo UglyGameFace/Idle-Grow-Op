@@ -9,7 +9,11 @@ from discord import app_commands
 from discord.ext import commands
 
 from plant_lifecycle import plant_is_ready
-from utils import GROWTH_CYCLES, SHOP_ITEMS, inv_get
+from game_data import (
+    GROWTH_CYCLES,
+    SHOP_ITEMS,
+)
+from utils import inv_get
 from world_modes import GameScope, POLICY_CHOICE, normalize_world_mode_config, resolve_game_scope
 
 

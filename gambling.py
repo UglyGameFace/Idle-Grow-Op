@@ -18,7 +18,12 @@ from casino_contracts import (
 )
 from persistence_context import GuildContextRequired, require_guild_id
 from progression_core import add_progress, check_achievements
-from utils import GAMBLE_CONFIG, SLOTS_PAYOUTS, SLOTS_SYMBOLS, jail_guard
+from game_data import (
+    GAMBLE_CONFIG,
+    SLOTS_PAYOUTS,
+    SLOTS_SYMBOLS,
+)
+from utils import jail_guard
 from world_modes import (
     WorldModeDenied,
     require_multiplayer,

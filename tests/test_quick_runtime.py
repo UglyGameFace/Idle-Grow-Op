@@ -1,6 +1,8 @@
 import asyncio
 from types import SimpleNamespace
 
+import quick as quick_module
+from game_data import SHOP_ITEMS
 from quick import Quick
 from world_modes import POLICY_SOLO, new_world_mode_config
 
@@ -55,7 +57,14 @@ def test_calc_uses_resolved_game_scope_for_effective_market_multiplier():
 
     asyncio.run(scenario())
 
-def test_calc_distinguishes_unlisted_seeds_from_free_seeds():
+def test_calc_distinguishes_unlisted_seeds_from_free_seeds(monkeypatch):
+    # Every real strain's seed is sold now; simulate an unlisted seed by
+    # removing gelato from the catalog the command reads.
+    unlisted_catalog = {
+        name: item for name, item in SHOP_ITEMS.items() if name != "gelato seed"
+    }
+    monkeypatch.setattr(quick_module, "SHOP_ITEMS", unlisted_catalog)
+
     async def scenario():
         guild_id = 123456789012345678
         user_id = 42

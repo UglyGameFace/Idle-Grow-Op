@@ -14,11 +14,13 @@ from economy_integrity import (
 from persistence_context import GuildContextRequired, require_guild_id
 from progression_core import add_progress, check_achievements
 from player_ui_errors import report_player_ui_error
-from utils import (
+from game_data import (
     CONCENTRATE_TYPES,
     GROWTH_CYCLES,
     POT_UPGRADE_LIMITS,
     SHOP_ITEMS,
+)
+from utils import (
     _shop_price,
     _inv_dict,
     inv_add,

@@ -11,9 +11,11 @@ from world_modes import (
     effective_pot_capacity,
     resolve_game_scope,
 )
-from utils import (
+from game_data import (
     GROWTH_CYCLES,
     SHOP_ITEMS,
+)
+from utils import (
     _shop_price,
     inv_get,
     inv_take,

@@ -2,7 +2,7 @@ from pathlib import Path
 
 from crime import Crime
 from progression_core import claim_daily
-from utils import SHOP_ITEMS
+from game_data import SHOP_ITEMS
 
 
 ROOT = Path(__file__).resolve().parents[1]
