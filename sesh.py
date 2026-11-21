@@ -71,6 +71,17 @@ def _media_score(session_type: str, keywords: str | None, result: dict[str, Any]
     )
 
 
+_media_session: aiohttp.ClientSession | None = None
+
+
+async def _get_media_session() -> aiohttp.ClientSession:
+    """One shared HTTP session for Tenor lookups (connection reuse)."""
+    global _media_session
+    if _media_session is None or _media_session.closed:
+        _media_session = aiohttp.ClientSession()
+    return _media_session
+
+
 async def fetch_relevant_media(session_type: str, keywords: str | None) -> str | None:
     key = os.getenv("TENOR_API_KEY", "").strip()
     if not key:
@@ -86,15 +97,15 @@ async def fetch_relevant_media(session_type: str, keywords: str | None) -> str |
         "random": "false",
     }
     try:
-        timeout = aiohttp.ClientTimeout(total=8)
-        async with aiohttp.ClientSession(timeout=timeout) as client:
-            async with client.get(
-                "https://tenor.googleapis.com/v2/search",
-                params=params,
-            ) as response:
-                if response.status != 200:
-                    return None
-                payload = await response.json()
+        client = await _get_media_session()
+        async with client.get(
+            "https://tenor.googleapis.com/v2/search",
+            params=params,
+            timeout=aiohttp.ClientTimeout(total=8),
+        ) as response:
+            if response.status != 200:
+                return None
+            payload = await response.json()
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
         return None
 

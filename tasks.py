@@ -89,7 +89,7 @@ class Tasks(commands.Cog):
                 config = normalize_world_mode_config(world)
                 policy = config["policy"]
             except Exception as exc:
-                print(f"❌ World mode lookup failed for guild {guild.id}: {exc}")
+                logger.warning("World mode lookup failed for guild %s: %s", guild.id, exc)
                 continue
             if policy_uses_local_world(policy):
                 local_guilds.append(guild)
@@ -178,14 +178,14 @@ class Tasks(commands.Cog):
                     if auction_changed or world_changed:
                         updated_worlds += 1
             except Exception as exc:
-                print(f"❌ World cycle failed for scope {scope_id}: {exc}")
+                logger.warning("World cycle failed for scope %s: %s", scope_id, exc)
                 continue
 
             if announcement is not None:
                 await self._send_world_announcement(guild, announcement)
 
         if updated_worlds:
-            print(f"🌍 Updated {updated_worlds} active world scope(s)")
+            logger.info("🌍 Updated %s active world scope(s)", updated_worlds)
 
     @staticmethod
     def _world_announcement_snapshot(world: dict) -> dict:
@@ -246,7 +246,7 @@ class Tasks(commands.Cog):
         try:
             world = await self.bot.db.get_world(guild.id)
         except Exception as exc:
-            print(f"❌ Announcement configuration lookup failed for {guild.id}: {exc}")
+            logger.warning("Announcement configuration lookup failed for %s: %s", guild.id, exc)
             return None
 
         settings = world.get(WORLD_SETTINGS_KEY, {})
@@ -276,7 +276,7 @@ class Tasks(commands.Cog):
             world = await self.bot.db.get_world(guild.id)
             role_id = world.get(WORLD_SETTINGS_KEY, {}).get(ANNOUNCEMENT_ROLE_KEY)
         except Exception as exc:
-            print(f"❌ Announcement role lookup failed for scope {guild.id}: {exc}")
+            logger.warning("Announcement role lookup failed for scope %s: %s", guild.id, exc)
 
         content, allowed_mentions = build_announcement_delivery(guild, role_id)
         try:
@@ -286,7 +286,7 @@ class Tasks(commands.Cog):
                 allowed_mentions=allowed_mentions,
             )
         except discord.HTTPException as exc:
-            print(f"❌ World announcement failed for scope {guild.id}: {exc}")
+            logger.warning("World announcement failed for scope %s: %s", guild.id, exc)
 
     @staticmethod
     def _advance_world(world: dict) -> bool:

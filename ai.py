@@ -145,6 +145,18 @@ class AI(commands.Cog):
         self.bot = bot
         self.api_key = str(os.getenv("OPENROUTER_API_KEY", "")).strip()
         self.models = _configured_models()
+        self._session: aiohttp.ClientSession | None = None
+
+    async def _get_session(self) -> aiohttp.ClientSession:
+        """One shared HTTP session for the cog's lifetime (connection reuse)."""
+        if self._session is None or self._session.closed:
+            self._session = aiohttp.ClientSession()
+        return self._session
+
+    async def cog_unload(self) -> None:
+        if self._session is not None and not self._session.closed:
+            await self._session.close()
+        self._session = None
 
     async def _guild_config(self, guild_id: int) -> dict:
         world = await self.bot.db.get_world(int(guild_id))
@@ -235,22 +247,23 @@ class AI(commands.Cog):
                 "max_tokens": 80 if health_test else AI_MAX_TOKENS,
             }
             try:
-                async with aiohttp.ClientSession(timeout=timeout) as session:
-                    async with session.post(
-                        f"{AI_BASE_URL}/chat/completions",
-                        json=payload,
-                        headers=headers,
-                    ) as response:
-                        if response.status != 200:
-                            last_error = AIServiceError(
-                                _public_api_error(response.status),
-                                f"model={model} provider_status={response.status}",
-                                response.status,
-                            )
-                            if response.status in {401, 402, 403, 429}:
-                                break
-                            continue
-                        data = await response.json(content_type=None)
+                session = await self._get_session()
+                async with session.post(
+                    f"{AI_BASE_URL}/chat/completions",
+                    json=payload,
+                    headers=headers,
+                    timeout=timeout,
+                ) as response:
+                    if response.status != 200:
+                        last_error = AIServiceError(
+                            _public_api_error(response.status),
+                            f"model={model} provider_status={response.status}",
+                            response.status,
+                        )
+                        if response.status in {401, 402, 403, 429}:
+                            break
+                        continue
+                    data = await response.json(content_type=None)
                 reply = _extract_reply(data)
                 return reply[:1990] + "..." if len(reply) > 2000 else reply
             except asyncio.TimeoutError:
