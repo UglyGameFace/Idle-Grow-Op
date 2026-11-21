@@ -93,6 +93,11 @@ _ACHIEVEMENTS = [
     _achievement("iron_lungs", "😮‍💨 Iron Lungs", "Reach Level 50.", 25_000, 5_000, ("level",), 50),
     _achievement("high_tolerance", "🫁 High Tolerance", "Reach Level 100.", 100_000, 15_000, ("level",), 100),
     _achievement("loyalist", "📅 Loyalist", "Reach a 30-day daily streak.", 50_000, 10_000, ("daily_streak",), 30),
+    _achievement("first_war", "🏴 First Banner", "Win your first turf war.", 5_000, 2_000, ("stats", "wars_won"), 1),
+    _achievement("turf_boss", "🚩 Turf Boss", "Win 5 turf wars.", 30_000, 8_000, ("stats", "wars_won"), 5),
+    _achievement("crew_foreman", "🤖 Crew Foreman", "Hire a Grow Crew to work your farm.", 10_000, 3_000, ("items", "grow crew"), 1),
+    _achievement("first_prestige", "⭐ Reborn", "Prestige for the first time.", 25_000, 5_000, ("prestige",), 1),
+    _achievement("prestige_legacy", "🌟 Living Legacy", "Reach Prestige 5.", 150_000, 20_000, ("prestige",), 5),
 ]
 
 
