@@ -79,6 +79,7 @@ SAFE_HUB_COMMANDS = frozenset(
         "crew leave",
         "crew info",
         "crew deposit",
+        "crew withdraw",
         "crew war",
         "district",
         "leaderboard",

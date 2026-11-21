@@ -353,6 +353,45 @@ class Social(commands.Cog):
             return await ctx.send(deposit_error)
         await ctx.send(f"🏦 Deposited ${deposit:,}.")
 
+    @crew.command(name="withdraw")
+    async def crew_withdraw(self, ctx, amount: int):
+        guild_id = require_guild_id(ctx)
+        scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
+        try:
+            require_multiplayer(scope, "crew_bank")
+        except WorldModeDenied as exc:
+            return await ctx.send(str(exc))
+        try:
+            withdrawal = require_positive_amount(amount)
+        except ValueError:
+            return await ctx.send("❌ Withdrawal must be a positive whole number.")
+
+        withdraw_error = None
+        async with self.bot.db.scope_lock(scope.scope_id):
+            user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
+            world = await self.bot.db.get_world(scope.scope_id)
+            crew_id = user.get("crew_id")
+            if not crew_id:
+                withdraw_error = "❌ No crew."
+            else:
+                crew = get_crews(world).get(str(crew_id))
+                if not crew:
+                    withdraw_error = "❌ Crew data missing."
+                elif int(crew.get("owner_id", 0) or 0) != ctx.author.id:
+                    withdraw_error = "❌ Only the crew owner can withdraw from the bank."
+                else:
+                    bank = max(0, int(crew.get("bank", 0)))
+                    if bank < withdrawal:
+                        withdraw_error = "💸 The crew bank doesn't have that much."
+                    else:
+                        crew["bank"] = bank - withdrawal
+                        user["grams"] = max(0, int(user.get("grams", 0))) + withdrawal
+                        self.bot.db.mark_profile_dirty(scope.scope_id, ctx.author.id)
+                        self.bot.db.mark_world_dirty(scope.scope_id)
+        if withdraw_error:
+            return await ctx.send(withdraw_error)
+        await ctx.send(f"🏦 Withdrew ${withdrawal:,} from the crew bank.")
+
     @crew.command(name="war")
     @commands.cooldown(1, 3600, commands.BucketType.guild)
     async def crew_war(self, ctx):
