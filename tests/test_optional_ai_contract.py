@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 AI_SOURCE = (ROOT / "ai.py").read_text(encoding="utf-8")
 MAIN_SOURCE = (ROOT / "main.py").read_text(encoding="utf-8")
-SETUP_SOURCE = (ROOT / "setup.py").read_text(encoding="utf-8")
+SETUP_SOURCE = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("setup.py", "setup_views.py", "setup_shared.py"))
 
 
 def test_ai_is_guild_scoped_and_disabled_by_default():

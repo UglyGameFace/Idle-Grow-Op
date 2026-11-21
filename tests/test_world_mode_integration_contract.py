@@ -5,6 +5,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def source(path: str) -> str:
+    if path == "setup.py":
+        return "\n".join(
+            (ROOT / name).read_text(encoding="utf-8")
+            for name in ("setup.py", "setup_views.py", "setup_shared.py")
+        )
     return (ROOT / path).read_text(encoding="utf-8")
 
 

@@ -2,7 +2,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SETUP_SOURCE = (ROOT / "setup.py").read_text(encoding="utf-8")
+SETUP_SOURCE = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("setup.py", "setup_views.py", "setup_shared.py"))
 MAIN_SOURCE = (ROOT / "main.py").read_text(encoding="utf-8")
 TASKS_SOURCE = (ROOT / "tasks.py").read_text(encoding="utf-8")
 CONFIG_SOURCE = (ROOT / "guild_config.py").read_text(encoding="utf-8")
