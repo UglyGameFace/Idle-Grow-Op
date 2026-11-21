@@ -33,6 +33,39 @@ def require_positive_amount(value: Any, *, minimum: int = 1) -> int:
     return amount
 
 
+CONCENTRATE_BASE_VALUE = 50
+
+
+def concentrate_unit_value(
+    value_mult: Any,
+    *,
+    market_multiplier: float = 1.0,
+    district_multiplier: float = 1.0,
+    prestige_multiplier_value: float = 1.0,
+) -> int:
+    """The one true sell price of a gram of concentrate.
+
+    Both the sale itself (/sellconc) and every value shown to the player
+    (the lab stock display) price through here, so the number a player
+    sees is the number they are paid. Base: $50 x the concentrate's
+    value_mult, scaled by market mood, district control, and prestige.
+    """
+    try:
+        mult = float(value_mult)
+    except (TypeError, ValueError):
+        mult = 2.0
+    return max(
+        0,
+        int(
+            CONCENTRATE_BASE_VALUE
+            * mult
+            * max(0.0, float(market_multiplier))
+            * max(0.0, float(district_multiplier))
+            * max(0.0, float(prestige_multiplier_value))
+        ),
+    )
+
+
 def flower_required_for_output(output_amount: Any, yield_ratio: Any) -> int:
     """Calculate flower input without ever rounding the cost down."""
     amount = require_positive_amount(output_amount)

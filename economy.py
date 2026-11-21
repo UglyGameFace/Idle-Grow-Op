@@ -8,6 +8,7 @@ from responder import GameResponder
 from market_core import market_board, strain_price_multiplier
 
 from economy_integrity import (
+    concentrate_unit_value,
     pot_upgrade_capacity,
     require_positive_amount,
     validate_auction_prices,
@@ -944,9 +945,11 @@ class Economy(commands.Cog):
             if sale_error is None:
                 for concentrate_type, quantity in sale_items:
                     multiplier = max(0.0, float(CONCENTRATE_TYPES.get(concentrate_type, {}).get("value_mult", 2.0)))
-                    unit_price = max(
-                        0,
-                        int(50 * multiplier * market_multiplier * district_multiplier),
+                    unit_price = concentrate_unit_value(
+                        multiplier,
+                        market_multiplier=market_multiplier,
+                        district_multiplier=district_multiplier,
+                        prestige_multiplier_value=prestige_multiplier(user),
                     )
                     total_earnings += unit_price * quantity
                     stash[concentrate_type] = max(0, int(stash.get(concentrate_type, 0))) - quantity
