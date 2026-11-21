@@ -1,5 +1,4 @@
 import asyncio
-import math
 import random
 import time
 
@@ -13,7 +12,7 @@ from crime_integrity import (
     calculate_raid_outcome,
     calculate_robbery_transfer,
 )
-from economy_integrity import require_positive_amount
+from economy_integrity import calculate_crew_power, require_positive_amount
 from persistence_context import require_guild_id
 from progression_core import add_progress, check_achievements, credit_xp
 from utils import add_heat, has_item, jail_guard
@@ -101,9 +100,7 @@ class Crime(commands.Cog):
 
     @staticmethod
     def _calc_power(levels: list[int]) -> float:
-        if not levels:
-            return 0.0
-        return math.sqrt(sum(max(1, int(level)) ** 2 for level in levels)) / 10.0
+        return calculate_crew_power(levels)
 
     @staticmethod
     def _tier(level: int) -> str:

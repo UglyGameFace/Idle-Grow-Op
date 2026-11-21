@@ -1,6 +1,19 @@
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
-from math import ceil
+from math import ceil, sqrt
 from typing import Any
+
+
+def calculate_crew_power(levels: Iterable[int]) -> float:
+    """Crew strength from member levels: sqrt of summed squares, scaled.
+
+    The single power model for every crew-versus-crew system (raids,
+    crew heists, turf wars), so a crew's strength means the same thing
+    everywhere: high-level members count for far more than raw headcount.
+    """
+    values = [max(1, int(level)) for level in levels]
+    if not values:
+        return 0.0
+    return sqrt(sum(level * level for level in values)) / 10.0
 
 
 def require_positive_amount(value: Any, *, minimum: int = 1) -> int:

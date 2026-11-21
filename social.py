@@ -4,7 +4,7 @@ import time
 import discord
 from discord.ext import commands
 
-from economy_integrity import require_positive_amount
+from economy_integrity import calculate_crew_power, require_positive_amount
 from persistence_context import GuildContextRequired, require_guild_id
 from progression_core import add_progress, check_achievements, credit_xp, xp_needed_for_level
 from world_modes import WorldModeDenied, require_multiplayer, resolve_game_scope
@@ -39,6 +39,16 @@ class Social(commands.Cog):
 
     def __init__(self, bot):
         self.bot = bot
+
+    async def _member_levels(self, scope_id: int, crew: dict) -> list[int]:
+        levels = []
+        for member_id in crew.get("members", []):
+            try:
+                profile = await self.bot.db.get_profile(scope_id, int(member_id))
+            except (TypeError, ValueError):
+                continue
+            levels.append(max(1, int(profile.get("level", 1) or 1)))
+        return levels
 
     async def cog_check(self, ctx):
         try:
@@ -355,6 +365,8 @@ class Social(commands.Cog):
         war_error = None
         immediate_message = None
         attacker_won = None
+        attacker_power = 0.0
+        defender_power = 0.0
         async with self.bot.db.scope_lock(scope.scope_id):
             user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
             world = await self.bot.db.get_world(scope.scope_id)
@@ -395,8 +407,14 @@ class Social(commands.Cog):
                             if not defender:
                                 war_error = "❌ Defending crew data is missing."
                             else:
-                                attacker_score = len(attacker.get("members", [])) * random.uniform(0.8, 1.2)
-                                defender_score = len(defender.get("members", [])) * random.uniform(0.8, 1.2)
+                                attacker_power = calculate_crew_power(
+                                    await self._member_levels(scope.scope_id, attacker)
+                                )
+                                defender_power = calculate_crew_power(
+                                    await self._member_levels(scope.scope_id, defender)
+                                )
+                                attacker_score = attacker_power * random.uniform(0.8, 1.2)
+                                defender_score = defender_power * random.uniform(0.8, 1.2)
                                 attacker_won = attacker_score > defender_score
                                 cooldowns["war"] = now
                                 if attacker_won:
@@ -416,10 +434,14 @@ class Social(commands.Cog):
             return await ctx.send(immediate_message)
         if attacker_won:
             await ctx.send(
-                f"💥 **WAR!** {attacker['name']} defeated {defender['name']} and took the district!"
+                f"💥 **WAR!** {attacker['name']} (power {attacker_power:.1f}) defeated "
+                f"{defender['name']} (power {defender_power:.1f}) and took the district!"
             )
         else:
-            await ctx.send(f"🛡️ **Failed.** {defender['name']} held the district.")
+            await ctx.send(
+                f"🛡️ **Failed.** {defender['name']} (power {defender_power:.1f}) held the district "
+                f"against {attacker['name']} (power {attacker_power:.1f})."
+            )
 
     @commands.hybrid_command(name="district")
     async def district(self, ctx):
