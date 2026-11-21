@@ -27,6 +27,7 @@ TOKEN = os.getenv("DISCORD_TOKEN")
 GAME_EXTENSIONS = (
     "admin",
     "ai",
+    "automation",
     "crime",
     "economy",
     "farming",

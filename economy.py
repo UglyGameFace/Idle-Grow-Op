@@ -45,7 +45,7 @@ def _shop_section(item: dict) -> str:
     item_type = str(item.get("type", "misc"))
     if "seed" in item_type:
         return "seeds"
-    if any(token in item_type for token in ("equipment", "pot", "tool")):
+    if any(token in item_type for token in ("equipment", "pot", "tool", "automation")):
         return "equipment"
     return "misc"
 
@@ -143,7 +143,7 @@ class ShopItemSelect(discord.ui.Select):
             cost = _shop_price(item)
             required = max(1, int(item.get("level_req", 1) or 1))
             owned = inv_get(profile, name)
-            status = "Owned" if owned and item.get("type") in {"equipment", "tool", "defense"} else f"Lv {required}"
+            status = "Owned" if owned and item.get("type") in {"equipment", "tool", "defense", "automation"} else f"Lv {required}"
             if item.get("type") == "pot_upgrade":
                 try:
                     pot_upgrade_capacity(profile, name, POT_UPGRADE_LIMITS)
@@ -590,7 +590,7 @@ class Economy(commands.Cog):
                 state = f"🔒 Requires Level {required}"
             elif wallet < cost:
                 state = f"💸 Need ${cost - wallet:,} more"
-            elif item.get("type") in {"equipment", "tool", "defense"} and owned:
+            elif item.get("type") in {"equipment", "tool", "defense", "automation"} and owned:
                 state = "✅ Already owned"
             elif item.get("type") == "pot_upgrade":
                 try:

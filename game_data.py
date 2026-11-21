@@ -77,6 +77,7 @@ SHOP_ITEMS = {
     "dog": {"type": "defense", "cost": 5000, "description": "Cuts an attacker's robbery success chance by 25 percentage points.", "level_req": 8},
     "pager": {"type": "tool", "cost": 2500, "description": "+20% Daily Rewards.", "level_req": 5},
     "lawyer": {"type": "tool", "cost": 50000, "description": "Reduces jail time by 25%.", "level_req": 30},
+    "grow crew": {"type": "automation", "cost": 75000, "description": "Hires a crew that harvests ready plants, replants the same strains from your seed stash, and collects finished lab batches while you're away. Toggle with /automation.", "level_req": 25},
 }
 
 CONCENTRATE_TYPES = {

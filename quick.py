@@ -62,7 +62,7 @@ class Quick(commands.Cog):
     async def qhelp(self, ctx):
         embed = discord.Embed(title="⚡ Quick Commands", color=discord.Color.blurple())
         embed.add_field(name="Status", value="`/quick` • `/cooldowns` • `/ready`", inline=False)
-        embed.add_field(name="Progression", value="`/growdaily` • `/growquests` • `/growachievements` • `/prestige`", inline=False)
+        embed.add_field(name="Progression", value="`/growdaily` • `/growquests` • `/growachievements` • `/prestige` • `/automation`", inline=False)
         embed.add_field(name="Calculator", value="`/calc strain:<strain>`", inline=False)
         embed.add_field(name="Smart Plant", value="`/qplant` or `/qplant count:<number>`", inline=False)
         await ctx.send(embed=embed)
