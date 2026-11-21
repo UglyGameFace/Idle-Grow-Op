@@ -383,7 +383,12 @@ def test_slash_game_launch_defers_before_loading_state():
             return SimpleNamespace()
 
     async def scenario():
-        bot = SimpleNamespace()
+        bot = SimpleNamespace(
+            db=SimpleNamespace(
+                scope_lock=lambda scope_id: asyncio.Lock(),
+                mark_profile_dirty=lambda scope_id, user_id: None,
+            )
+        )
         cog = GameHub(bot)
         ctx = Context()
 
@@ -425,7 +430,12 @@ def test_onboarding_game_launch_defers_component_before_loading_state():
             raise AssertionError("guild Hub launch should defer, not send before state load")
 
     async def scenario():
-        bot = SimpleNamespace()
+        bot = SimpleNamespace(
+            db=SimpleNamespace(
+                scope_lock=lambda scope_id: asyncio.Lock(),
+                mark_profile_dirty=lambda scope_id, user_id: None,
+            )
+        )
         cog = GameHub(bot)
         response = Response()
         interaction = SimpleNamespace(
