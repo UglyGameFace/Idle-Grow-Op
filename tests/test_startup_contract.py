@@ -88,6 +88,19 @@ def test_neon_runtime_dependency_is_declared_and_supabase_is_gone():
     assert not (ROOT / "supabase_scoped_backend.py").exists()
 
 
+def test_every_runtime_dependency_is_exactly_pinned():
+    lines = [
+        line.strip()
+        for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+
+    assert lines, "requirements.txt must not be empty"
+    for line in lines:
+        name, separator, version = line.partition("==")
+        assert separator and name and version, f"unpinned dependency: {line}"
+
+
 def test_admin_reload_uses_root_extension_names():
     source = (ROOT / "admin.py").read_text(encoding="utf-8")
 
