@@ -44,8 +44,8 @@ class GameResponder:
         responder = cls.__new__(cls)
         responder.bot = getattr(ctx, "bot", None)
         responder.interaction = getattr(ctx, "interaction", None)
-        responder.author = ctx.author
-        responder.guild = ctx.guild
+        responder.author = getattr(ctx, "author", None)
+        responder.guild = getattr(ctx, "guild", None)
         responder.channel = getattr(ctx, "channel", None)
         responder.command = getattr(ctx, "command", None)
         responder._context = ctx
