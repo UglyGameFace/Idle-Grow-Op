@@ -5,6 +5,7 @@ import time
 import discord
 from discord.ext import commands, tasks
 
+from automation import automation_active, run_automation
 from guild_config import ANNOUNCEMENT_CHANNEL_KEY, GAME_CHANNEL_KEY, WORLD_SETTINGS_KEY
 from plant_lifecycle import plant_is_ready
 from notification_preferences import (
@@ -416,6 +417,8 @@ class Tasks(commands.Cog):
                     world = await self.bot.db.get_world(resolved_scope_id)
                     worlds[resolved_scope_id] = world
 
+                await self._run_automation_for(scope, resolved_user_id, world, now)
+
                 pending = await self._notification_snapshot(
                     resolved_scope_id,
                     resolved_user_id,
@@ -461,6 +464,33 @@ class Tasks(commands.Cog):
                     exc,
                 )
                 continue
+
+    async def _run_automation_for(self, scope, user_id: int, world: dict, now: float) -> None:
+        """Let an owner's Grow Crew process finished work before paging.
+
+        Runs under the scope lock ahead of the notification snapshot, so
+        a player whose crew handled everything simply gets no pager DM.
+        """
+        try:
+            async with self.bot.db.scope_lock(scope.scope_id):
+                profile = await self.bot.db.get_profile(scope.scope_id, user_id)
+                if not automation_active(profile):
+                    return
+                result = run_automation(
+                    profile,
+                    world,
+                    scope,
+                    user_id=user_id,
+                    now=now,
+                )
+                if any(result.values()):
+                    self.bot.db.mark_profile_dirty(scope.scope_id, user_id)
+        except Exception:
+            logger.exception(
+                "Automation failed for scope %s, user %s",
+                scope.scope_id,
+                user_id,
+            )
 
     async def _notification_snapshot(
         self,
