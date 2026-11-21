@@ -55,6 +55,21 @@ class Admin(commands.Cog):
         result = await self.bot.db.flush()
         await ctx.send(f"💾 **Saved {result.saved_count} dirty record(s).**")
 
+    @commands.command(hidden=True)
+    async def snapshot(self, ctx):
+        """Write a full data snapshot export now (owner only)."""
+        from data_export import write_snapshot
+
+        try:
+            path = await write_snapshot(self.bot.db, force=True)
+        except Exception as exc:
+            return await ctx.send(f"❌ Snapshot failed: {exc}")
+        size_kb = max(1, round(path.stat().st_size / 1024))
+        await ctx.send(
+            f"📦 **Snapshot written:** `{path.name}` ({size_kb} KB) in the app's "
+            "`backups/` folder — included in Discloud backups."
+        )
+
     @commands.command(name="setmoney", hidden=True)
     async def setmoney(self, ctx, target: discord.User, amount: int):
         """Set a user's cash balance in the current server."""

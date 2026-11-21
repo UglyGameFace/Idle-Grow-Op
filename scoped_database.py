@@ -405,6 +405,19 @@ class ScopedDatabaseManager:
     async def flush(self) -> FlushResult:
         return await self.store.flush()
 
+    async def export_snapshot(self) -> dict[str, list]:
+        """Flush pending writes, then read back every persisted record.
+
+        The snapshot therefore reflects the database exactly as a restore
+        would see it — never the in-memory cache, which may hold records
+        that were never saved.
+        """
+        await self.flush()
+        load_all = getattr(self.backend, "load_all", None)
+        if load_all is None:
+            raise RuntimeError("the configured backend does not support snapshot export")
+        return await load_all()
+
     async def start(self) -> None:
         if self._closed:
             raise RuntimeError("database manager is closed")
