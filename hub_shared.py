@@ -68,6 +68,7 @@ SAFE_HUB_COMMANDS = frozenset(
         "heiststats",
         "topheists",
         "growdaily",
+        "season",
         "prestige",
         "growquests",
         "growachievements",

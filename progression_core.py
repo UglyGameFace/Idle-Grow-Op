@@ -235,6 +235,55 @@ def check_achievements(profile: dict) -> list[dict]:
             }
         )
     profile["achievement_ts"] = timestamps
+    unlocked.extend(_check_seasonal_achievements(profile))
+    return unlocked
+
+
+def _check_seasonal_achievements(profile: dict) -> list[dict]:
+    """Award the active season's goals, once per season instance.
+
+    Progress is measured from a baseline of the lifetime counters taken
+    the first time the profile is checked during the season, so no event
+    funnel needed changing to track seasons.
+    """
+    from seasons import season_at
+
+    active = season_at()
+    if active is None:
+        return []
+    season, instance_key, _ends = active
+    stats = profile.setdefault("stats", {})
+    baselines = profile.setdefault("season_baselines", {})
+    if instance_key not in baselines:
+        baselines[instance_key] = {
+            "harvested": _integer(stats.get("harvested")),
+            "total_earned": _integer(stats.get("total_earned")),
+            "concentrate_made": _integer(stats.get("concentrate_made")),
+        }
+    baseline = baselines[instance_key]
+    owned = set(profile.get("achievements") or [])
+    timestamps = profile.get("achievement_ts") or {}
+    unlocked = []
+    for index, goal in enumerate(season.goals):
+        achievement_id = f"season_{instance_key}_{index}"
+        if achievement_id in owned:
+            continue
+        progress = _integer(stats.get(goal.metric)) - _integer(baseline.get(goal.metric))
+        if progress < goal.target:
+            continue
+        profile["achievements"].append(achievement_id)
+        timestamps[achievement_id] = time.time()
+        profile["grams"] = _integer(profile.get("grams")) + goal.reward_cash
+        credit_xp(profile, goal.reward_xp)
+        unlocked.append(
+            {
+                "id": achievement_id,
+                "name": f"{season.emoji} {goal.label}",
+                "reward_cash": goal.reward_cash,
+                "reward_xp": goal.reward_xp,
+            }
+        )
+    profile["achievement_ts"] = timestamps
     return unlocked
 
 

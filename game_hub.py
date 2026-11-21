@@ -436,6 +436,7 @@ class GameHubView(discord.ui.View):
             self.add_action("achievements", "Achievements", "🏆", row=1)
             self.add_action("level", "Level & XP", "📈", row=1)
             self.add_action("prestige", "Prestige", "⭐", row=2)
+            self.add_action("season", "Season", "🗓️", row=2)
         elif self.page == "social":
             if not scope.multiplayer:
                 self.add_action("profile", "Profile", "👤", row=1)
@@ -853,6 +854,7 @@ class GameHubView(discord.ui.View):
             "topheists": "topheists",
             "daily": "growdaily",
             "prestige": "prestige",
+            "season": "season",
             "market": "market",
             "quests": "growquests",
             "achievements": "growachievements",

@@ -23,7 +23,8 @@ An endless idle growing game that lives entirely inside Discord — there is no 
 - **Lab** — turn flower into wax, shatter, rosin, live resin, and diamonds
 - **Live market** — per-strain prices with surges and crashes, market-wide boom/crash events, world announcements when something big moves
 - **Economy** — clean & dirty cash, laundering, player auctions with full escrow, transfers
-- **Progression** — levels, daily quests, daily streaks, 24 achievements, prestige, Grow Crew automation
+- **Progression** — levels, daily quests, daily streaks, 38 achievements, prestige, Grow Crew automation
+- **Seasons** — four themed seasons a year (Spring Grow-Off, Summer Blaze, Harvest Fest, Winter Frost Grow), each with a spotlight strain selling at +25% and its own goals and rewards; a returning season can be earned again every year
 - **Crews & turf** — crew bank, crew heists, raids, and district turf wars decided by crew power (levels, not headcount)
 - **Crime** — stealing with real defenses (guard dog, cameras), solo & crew heists, heat and jail
 - **Casino** — blackjack, slots, roulette, wheel, crash, dice, coinflip, hi-lo, keno, cups, and rock-paper-scissors, with leaderboards
