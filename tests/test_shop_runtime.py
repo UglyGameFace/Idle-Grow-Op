@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -17,6 +18,17 @@ class MemoryDatabase:
     def __init__(self):
         self.lock = asyncio.Lock()
         self.dirty = set()
+
+    def scope_lock(self, scope_id):
+        return self.lock
+
+    def account_lock(self, user_id):
+        return self.lock
+
+    @asynccontextmanager
+    async def locked_scopes(self, *scope_ids):
+        async with self.lock:
+            yield
 
     def mark_profile_dirty(self, scope_id, user_id):
         self.dirty.add((int(scope_id), int(user_id)))

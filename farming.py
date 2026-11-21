@@ -62,7 +62,7 @@ class Farming(commands.Cog):
         planted_count = 0
         ready_at = 0.0
         limited_by = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             if int(user.get("level", 1)) < int(strain_info.get("level_req", 1)):
                 plant_error = f"🔒 You need Level **{strain_info['level_req']}** to grow this."
             else:
@@ -151,7 +151,7 @@ class Farming(commands.Cog):
         outcome = None
         level_before = max(1, int(user.get("level", 1) or 1))
         level_after = level_before
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             plants = user.get("plants", [])
             if not plants:
                 harvest_error = "🌱 You have no plants."

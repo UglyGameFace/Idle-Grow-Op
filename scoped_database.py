@@ -1,5 +1,6 @@
 import asyncio
 import time
+from contextlib import asynccontextmanager
 from copy import deepcopy
 from collections.abc import MutableMapping
 from typing import Any
@@ -36,6 +37,14 @@ from profile_signature_contracts import (
 
 
 FLUSH_INTERVAL_SECONDS = 10
+
+# Record-cache bounds, enforced by the flush loop after each flush. A
+# record is only evicted when it is clean (dirty records are never
+# evicted) and either idle past the TTL or beyond the size cap, coldest
+# first. Callers re-fetch through get_* after eviction, which reloads
+# the persisted copy.
+CACHE_MAX_RECORDS = 1000
+CACHE_IDLE_SECONDS = 900.0
 
 
 def make_default_account() -> dict[str, Any]:
@@ -177,7 +186,8 @@ class ScopedDatabaseManager:
         if flush_interval <= 0:
             raise ValueError("flush_interval must be positive")
         self.backend = backend
-        self.lock = asyncio.Lock()
+        self._scope_locks: dict[int, asyncio.Lock] = {}
+        self._account_locks: dict[int, asyncio.Lock] = {}
         self.store = ScopedRecordStore(backend, default_record)
         self.flush_interval = float(flush_interval)
         self._flush_task: asyncio.Task | None = None
@@ -185,6 +195,35 @@ class ScopedDatabaseManager:
         self._notification_candidates: set[tuple[int, int]] = set()
         self._notification_primed_scopes: set[int] = set()
         self._notification_prime_lock = asyncio.Lock()
+
+    def scope_lock(self, scope_id: Any) -> asyncio.Lock:
+        """The mutation lock for one game scope.
+
+        Gameplay in different scopes (different servers, solo saves, the
+        shared Open World) proceeds in parallel; mutations inside one
+        scope stay serialized exactly as they were under the old single
+        process-wide lock.
+        """
+
+        return self._scope_locks.setdefault(int(scope_id), asyncio.Lock())
+
+    def account_lock(self, user_id: Any) -> asyncio.Lock:
+        """The mutation lock for one global account record."""
+
+        return self._account_locks.setdefault(int(user_id), asyncio.Lock())
+
+    @asynccontextmanager
+    async def locked_scopes(self, *scope_ids: Any):
+        """Hold several scope locks at once, acquired in sorted order."""
+
+        locks = [self.scope_lock(scope_id) for scope_id in sorted({int(s) for s in scope_ids})]
+        for lock in locks:
+            await lock.acquire()
+        try:
+            yield
+        finally:
+            for lock in reversed(locks):
+                lock.release()
 
     async def get_account(self, user_id: Any) -> MutableMapping[str, Any]:
         return await self.store.get(global_account_key(user_id))
@@ -203,7 +242,7 @@ class ScopedDatabaseManager:
         if not was_cached and normalize_profile_inventory(profile):
             self.store.mark_dirty(key)
 
-        if not self.lock.locked() and reconcile_expired_casino_escrow(
+        if not self.scope_lock(guild_id).locked() and reconcile_expired_casino_escrow(
             profile,
             now=time.time(),
         ):
@@ -368,3 +407,11 @@ class ScopedDatabaseManager:
                 await self.flush()
             except Exception as exc:
                 print(f"❌ Scoped persistence flush failed: {exc}")
+            try:
+                self.store.evict_idle(
+                    now=time.monotonic(),
+                    max_idle_seconds=CACHE_IDLE_SECONDS,
+                    max_records=CACHE_MAX_RECORDS,
+                )
+            except Exception as exc:
+                print(f"❌ Scoped persistence cache eviction failed: {exc}")

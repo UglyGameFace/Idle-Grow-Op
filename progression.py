@@ -34,7 +34,7 @@ class Progression(commands.Cog):
 
     async def _claim_daily(self, ctx):
         scope, profile = await self._profile(ctx)
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             result = claim_daily(
                 profile,
                 user_id=ctx.author.id,
@@ -61,7 +61,7 @@ class Progression(commands.Cog):
     @commands.hybrid_command(name="growquests", aliases=["quests", "dq", "dailyquests"])
     async def growquests(self, ctx):
         scope, profile = await self._profile(ctx)
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             refreshed = ensure_daily_quests(profile, user_id=ctx.author.id)
             if refreshed:
                 self.bot.db.mark_profile_dirty(scope.scope_id, ctx.author.id)
@@ -89,7 +89,7 @@ class Progression(commands.Cog):
     @commands.hybrid_command(name="growachievements", aliases=["achievements", "achs", "ach"])
     async def growachievements(self, ctx):
         scope, profile = await self._profile(ctx)
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             ensure_progression(profile)
             newly_unlocked = check_achievements(profile)
             if newly_unlocked:

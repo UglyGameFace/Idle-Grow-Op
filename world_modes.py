@@ -328,7 +328,7 @@ async def set_server_policy(database, guild_id: int, policy: str) -> dict[str, A
     if clean_policy not in VALID_POLICIES:
         raise ValueError("unsupported world policy")
 
-    async with database.lock:
+    async with database.scope_lock(int(guild_id)):
         world = await database.get_world(int(guild_id))
         current = normalize_world_mode_config(world)
         updated = {
@@ -356,7 +356,7 @@ async def choose_player_mode(
         raise ValueError("mode must be solo or open")
     timestamp = time.time() if now is None else float(now)
 
-    async with database.lock:
+    async with database.scope_lock(int(guild_id)):
         world = await database.get_world(int(guild_id))
         config = normalize_world_mode_config(world)
         if config["policy"] != POLICY_CHOICE:

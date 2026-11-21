@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -244,6 +245,17 @@ def test_player_world_selection_acknowledges_before_mode_mutation():
                 }
                 self.profile = {}
                 self.dirty = []
+
+            def scope_lock(self, scope_id):
+                return self.lock
+
+            def account_lock(self, user_id):
+                return self.lock
+
+            @asynccontextmanager
+            async def locked_scopes(self, *scope_ids):
+                async with self.lock:
+                    yield
 
             async def get_world(self, guild_id):
                 assert response.done is True

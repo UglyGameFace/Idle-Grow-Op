@@ -634,32 +634,32 @@ class Sesh(commands.Cog):
 
         rate = min(SESH_XP_MAX_PER_INTERVAL, 2 + len(people) - 1)
         present = {member.id for member in people}
-        async with self.bot.db.lock:
-            for member in people:
-                state = session.participants.setdefault(
-                    member.id,
-                    ParticipantState(now, now),
-                )
-                if (
-                    state.left_at
-                    and now - state.left_at > VOICE_GRACE_SECONDS
-                ):
-                    state.joined_at = now
-                    state.streak_awarded.clear()
+        for member in people:
+            state = session.participants.setdefault(
+                member.id,
+                ParticipantState(now, now),
+            )
+            if (
+                state.left_at
+                and now - state.left_at > VOICE_GRACE_SECONDS
+            ):
+                state.joined_at = now
+                state.streak_awarded.clear()
 
-                state.left_at = None
-                state.last_seen = now
-                voice = member.voice
-                multiplier = (
-                    0.25
-                    if voice and (voice.self_deaf or voice.deaf)
-                    else 0.5
-                    if voice and (voice.self_mute or voice.mute)
-                    else 1
-                )
-                scope = await resolve_game_scope(
-                    self.bot.db, session.guild_id, member.id
-                )
+            state.left_at = None
+            state.last_seen = now
+            voice = member.voice
+            multiplier = (
+                0.25
+                if voice and (voice.self_deaf or voice.deaf)
+                else 0.5
+                if voice and (voice.self_mute or voice.mute)
+                else 1
+            )
+            scope = await resolve_game_scope(
+                self.bot.db, session.guild_id, member.id
+            )
+            async with self.bot.db.scope_lock(scope.scope_id):
                 profile = await self.bot.db.get_profile(
                     scope.scope_id,
                     member.id,
@@ -696,9 +696,9 @@ class Sesh(commands.Cog):
                         state.streak_awarded.add(milestone)
                         mark_game_profile_dirty(self.bot.db, scope, member.id)
 
-            for user_id, state in session.participants.items():
-                if user_id not in present and state.left_at is None:
-                    state.left_at = now
+        for user_id, state in session.participants.items():
+            if user_id not in present and state.left_at is None:
+                state.left_at = now
 
     async def handle_puff_pass(
         self,
@@ -754,11 +754,11 @@ class Sesh(commands.Cog):
             [person for person in people if person.id != member.id]
         )
         reward = min(5, SESH_XP_MAX_PER_USER - state.total_awarded)
-        async with self.bot.db.lock:
-            if reward:
-                scope = await resolve_game_scope(
-                    self.bot.db, session.guild_id, member.id
-                )
+        if reward:
+            scope = await resolve_game_scope(
+                self.bot.db, session.guild_id, member.id
+            )
+            async with self.bot.db.scope_lock(scope.scope_id):
                 profile = await self.bot.db.get_profile(
                     scope.scope_id,
                     member.id,
@@ -766,8 +766,8 @@ class Sesh(commands.Cog):
                 credit_xp(profile, reward)
                 mark_game_profile_dirty(self.bot.db, scope, member.id)
                 state.total_awarded += reward
-            state.rotation_awarded += 1
-            state.last_rotation_at = now
+        state.rotation_awarded += 1
+        state.last_rotation_at = now
 
         await interaction.response.send_message(
             f"💨 **{member.display_name}** passes to "
@@ -1186,7 +1186,7 @@ class Sesh(commands.Cog):
     @seshconfig.command(name="disable")
     @commands.has_permissions(manage_guild=True)
     async def seshconfig_disable(self, ctx: commands.Context) -> None:
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(ctx.guild.id):
             world = await self.bot.db.get_world(ctx.guild.id)
             config = world.setdefault(SESH_CONFIG_KEY, {})
             if not isinstance(config, dict):

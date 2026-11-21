@@ -1413,7 +1413,7 @@ class Setup(commands.Cog):
         key: str,
         channel_id: int | None,
     ) -> None:
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(int(guild_id)):
             world = await self.bot.db.get_world(int(guild_id))
             settings = world.setdefault(WORLD_SETTINGS_KEY, {})
             if channel_id is None:
@@ -1472,7 +1472,7 @@ class Setup(commands.Cog):
         )
 
     async def update_sesh_config(self, guild_id: int, **changes: object) -> None:
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(int(guild_id)):
             world = await self.bot.db.get_world(int(guild_id))
             config = world.setdefault(SESH_CONFIG_KEY, {})
             for key, value in changes.items():
@@ -1571,7 +1571,7 @@ class Setup(commands.Cog):
 
 
     async def update_ai_config(self, guild_id: int, **changes: object) -> None:
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(int(guild_id)):
             world = await self.bot.db.get_world(int(guild_id))
             config = world.setdefault(AI_CONFIG_KEY, {})
             for key, value in changes.items():
@@ -1646,7 +1646,7 @@ class Setup(commands.Cog):
         guild_id: int,
         **changes: object,
     ) -> None:
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(int(guild_id)):
             world = await self.bot.db.get_world(int(guild_id))
             config = world.setdefault(SIGNATURE_CONFIG_KEY, {})
             for key, value in changes.items():

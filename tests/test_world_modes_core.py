@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import asyncio
 
 import pytest
@@ -37,6 +38,17 @@ class MemoryDatabase:
         self.profiles = {}
         self.dirty_worlds = set()
         self.dirty_profiles = set()
+
+    def scope_lock(self, scope_id):
+        return self.lock
+
+    def account_lock(self, user_id):
+        return self.lock
+
+    @asynccontextmanager
+    async def locked_scopes(self, *scope_ids):
+        async with self.lock:
+            yield
 
     async def get_world(self, scope_id):
         return self.worlds.setdefault(int(scope_id), {})

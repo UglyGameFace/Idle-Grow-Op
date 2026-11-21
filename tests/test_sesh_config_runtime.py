@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import asyncio
 from types import SimpleNamespace
 
@@ -9,6 +10,17 @@ class MemoryDatabase:
         self.worlds = {123: {"unrelated": True}}
         self.lock = asyncio.Lock()
         self.dirty_worlds = set()
+
+    def scope_lock(self, scope_id):
+        return self.lock
+
+    def account_lock(self, user_id):
+        return self.lock
+
+    @asynccontextmanager
+    async def locked_scopes(self, *scope_ids):
+        async with self.lock:
+            yield
 
     async def get_world(self, guild_id):
         return self.worlds.setdefault(int(guild_id), {})

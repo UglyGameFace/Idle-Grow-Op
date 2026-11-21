@@ -225,7 +225,7 @@ class Crime(commands.Cog):
         _ACTIVE_HEISTS[key] = {"ends": self._now() + 8}
         try:
             heist_error = None
-            async with self.bot.db.lock:
+            async with self.bot.db.scope_lock(scope.scope_id):
                 last = self._get_user_cooldown(user, "heist_solo")
                 remaining = int(last + HEIST_SOLO_COOLDOWN - self._now())
                 if remaining > 0:
@@ -312,7 +312,7 @@ class Crime(commands.Cog):
 
         key = self._session_key(scope.scope_id, "crew", crew_id)
         start_error = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             remaining = self._crew_cooldown_left(crew, "heist")
             if remaining > 0:
                 start_error = f"⏳ Crew cooldown: **{self._fmt_time(remaining)}**"
@@ -338,7 +338,7 @@ class Crime(commands.Cog):
         await asyncio.sleep(HEIST_JOIN_WINDOW + 1)
 
         settlement_error = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             session = _ACTIVE_HEISTS.pop(key, None)
             if not session:
                 return
@@ -428,7 +428,7 @@ class Crime(commands.Cog):
             return await ctx.send("❌ You need a crew.")
         key = self._session_key(scope.scope_id, "crew", crew_id)
         join_error = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             session = _ACTIVE_HEISTS.get(key)
             if not session or session.get("join_until", 0) <= self._now():
                 join_error = "❌ No heist is forming."
@@ -446,7 +446,7 @@ class Crime(commands.Cog):
             return await ctx.send("Usage: `/heist mode:raid arg:<target_crew_id>`")
 
         raid_error = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             world = await self.bot.db.get_world(scope.scope_id)
             crews = self._get_crews(world)
             attacker = crews.get(str(crew_id))
@@ -544,7 +544,7 @@ class Crime(commands.Cog):
             return
 
         steal_error = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             victim = await self.bot.db.get_profile(scope.scope_id, target.id)
             chance = 0.50
             if has_item(victim, "dog") or has_item(victim, "guard dog"):
@@ -604,7 +604,7 @@ class Crime(commands.Cog):
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
         launder_error = None
         outcome = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             dirty = max(0, int(user.get("dirty_cash", 0) or 0))
             heat = max(0, int(user.get("heat", 0) or 0))
             if dirty <= 0:
@@ -701,7 +701,7 @@ class Crime(commands.Cog):
     async def heistset(self, ctx, mode: str = "add"):
         guild_id = require_guild_id(ctx)
         clean_mode = (mode or "list").lower().strip()
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(guild_id):
             world = await self.bot.db.get_world(guild_id)
             channels = set(world.get("heist_channels", []))
             channel_id = int(ctx.channel.id)

@@ -31,4 +31,4 @@ def test_lab_mutations_mark_only_the_active_scope_profile_dirty():
 
     assert source.count("self.bot.db.mark_profile_dirty(scope.scope_id, ctx.author.id)") >= 5
     assert "mark_world_dirty" not in source
-    assert source.count("async with self.bot.db.lock:") >= 5
+    assert source.count("async with self.bot.db.scope_lock(scope.scope_id):") >= 5

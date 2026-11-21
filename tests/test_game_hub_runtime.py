@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import asyncio
 import datetime
 from types import SimpleNamespace
@@ -1032,6 +1033,17 @@ def test_game_hub_plants_legacy_seed_through_real_command_path():
                 "weather": "Sunny ☀️",
             }
             self.dirty = []
+
+        def scope_lock(self, scope_id):
+            return self.lock
+
+        def account_lock(self, user_id):
+            return self.lock
+
+        @asynccontextmanager
+        async def locked_scopes(self, *scope_ids):
+            async with self.lock:
+                yield
 
         async def get_profile(self, scope_id, user_id):
             assert (scope_id, user_id) == (123, 42)
