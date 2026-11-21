@@ -268,9 +268,13 @@ def multiplayer_denial_message(scope: GameScope, feature: str) -> str:
     if scope.solo:
         return (
             f"🔒 **{label.title()} are unavailable in Solo Grow.** "
-            "Solo saves stay private and cannot exchange value with other players."
+            "Solo saves stay private and cannot exchange value with other players. "
+            "A server admin can switch this server to a shared world with `/setup`."
         )
-    return f"❌ **{label.title()} are unavailable in the current world mode.**"
+    return (
+        f"❌ **{label.title()} are unavailable in the current world mode.** "
+        "A server admin can change the world mode with `/setup`."
+    )
 
 
 def require_multiplayer(scope: GameScope, feature: str) -> None:
