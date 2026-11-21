@@ -136,7 +136,7 @@ class Social(commands.Cog):
 
         create_error = None
         crew_id = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
             world = await self.bot.db.get_world(scope.scope_id)
             if user.get("crew_id"):
@@ -177,7 +177,7 @@ class Social(commands.Cog):
             return await ctx.send(str(exc))
         join_error = None
         crew = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
             world = await self.bot.db.get_world(scope.scope_id)
             if user.get("crew_id"):
@@ -208,7 +208,7 @@ class Social(commands.Cog):
 
         leave_error = None
         leave_message = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
             world = await self.bot.db.get_world(scope.scope_id)
             crew_id = user.get("crew_id")
@@ -318,7 +318,7 @@ class Social(commands.Cog):
             return await ctx.send("❌ Deposit must be a positive whole number.")
 
         deposit_error = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
             world = await self.bot.db.get_world(scope.scope_id)
             crew_id = user.get("crew_id")
@@ -355,7 +355,7 @@ class Social(commands.Cog):
         war_error = None
         immediate_message = None
         attacker_won = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
             world = await self.bot.db.get_world(scope.scope_id)
             crew_id = user.get("crew_id")
@@ -476,7 +476,7 @@ class Social(commands.Cog):
 
         guild_id = int(message.guild.id)
         reward_scope = await resolve_game_scope(self.bot.db, guild_id, rewarded_user.id)
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(reward_scope.scope_id):
             user_data = await self.bot.db.get_profile(reward_scope.scope_id, rewarded_user.id)
             cooldowns = user_data.setdefault("support_cooldowns", {})
             now = time.time()

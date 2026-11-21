@@ -139,7 +139,7 @@ class Lab(commands.Cog):
         duration = 300 * qty
 
         process_error = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             queue = user.setdefault("processing_queue", [])
             queue_cap = processing_queue_limit(scope)
             if queue_cap is not None and len(queue) >= queue_cap:
@@ -195,7 +195,7 @@ class Lab(commands.Cog):
         collected: dict[str, int] = {}
 
         collect_error = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             queue = user.setdefault("processing_queue", [])
             remaining = []
             for item in queue:
@@ -311,7 +311,7 @@ class Lab(commands.Cog):
         required_level = int(info.get("level_req", 1))
         lab_error = None
         reservation = {}
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             if required_tool and not has_item(user, required_tool):
                 lab_error = f"❌ You need a **{required_tool.title()}**."
             elif int(user.get("level", 1)) < required_level:
@@ -359,14 +359,14 @@ class Lab(commands.Cog):
 
         level_up_to = None
         if not view.pressed:
-            async with self.bot.db.lock:
+            async with self.bot.db.scope_lock(scope.scope_id):
                 restore_flower(user.setdefault("flower_stash", {}), reservation)
                 self.bot.db.mark_profile_dirty(scope.scope_id, ctx.author.id)
             await msg.edit(content="💥 **Timeout!** Reserved flower was returned.", view=None)
             return
 
         if view.success:
-            async with self.bot.db.lock:
+            async with self.bot.db.scope_lock(scope.scope_id):
                 concentrates = user.setdefault("concentrates", {})
                 concentrates[c_type] = max(0, int(concentrates.get(c_type, 0))) + qty
                 level_before = max(1, int(user.get("level", 1) or 1))
@@ -384,7 +384,7 @@ class Lab(commands.Cog):
 
         penalty = min(needed_flower, max(1, ceil(needed_flower * 0.2)))
         _, refundable = split_reservation_penalty(reservation, penalty)
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             restore_flower(user.setdefault("flower_stash", {}), refundable)
             self.bot.db.mark_profile_dirty(scope.scope_id, ctx.author.id)
         await ctx.send(f"💥 **Failed!** Lost {penalty}g flower; the rest was returned.")

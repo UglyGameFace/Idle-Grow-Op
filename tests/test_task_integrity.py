@@ -31,7 +31,7 @@ def test_notification_flags_are_committed_only_after_delivery():
 def test_task_mutations_use_database_lock_and_exact_scope_dirty_tracking():
     source = Path("tasks.py").read_text(encoding="utf-8")
 
-    assert source.count("async with self.bot.db.lock:") >= 3
+    assert source.count("async with self.bot.db.scope_lock(") >= 3
     assert "self.bot.db.mark_world_dirty(scope_id)" in source
     assert "self.bot.db.mark_profile_dirty(scope_id, user_id)" in source
     assert "await self.bot.db.save()" not in source

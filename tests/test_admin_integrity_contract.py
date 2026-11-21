@@ -10,7 +10,7 @@ def test_admin_mutations_validate_and_lock_value_changes():
     assert "if amount < 0" in source
     assert "require_positive_amount(amount)" in source
     assert "require_positive_amount(level)" in source
-    assert source.count("async with self.bot.db.lock:") >= 4
+    assert source.count("async with self.bot.db.scope_lock(scope.scope_id):") >= 4
 
 
 def test_wipe_confirmation_is_scoped_to_the_command_channel():

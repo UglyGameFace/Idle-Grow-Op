@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import asyncio
 from types import SimpleNamespace
 
@@ -31,6 +32,17 @@ class AuctionDatabase:
         self.fail_user_id = fail_user_id
         self.dirty_profiles = set()
         self.dirty_worlds = set()
+
+    def scope_lock(self, scope_id):
+        return self.lock
+
+    def account_lock(self, user_id):
+        return self.lock
+
+    @asynccontextmanager
+    async def locked_scopes(self, *scope_ids):
+        async with self.lock:
+            yield
 
     async def get_world(self, scope_id):
         return self.world

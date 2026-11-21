@@ -108,7 +108,7 @@ class Tasks(commands.Cog):
         """Keep only the selected guild's channel route in the shared world record."""
         if guild is None:
             return
-        async with self.bot.db.lock:
+        async with self.bot.db.locked_scopes(guild.id, OPEN_WORLD_SCOPE_ID):
             local_world = await self.bot.db.get_world(guild.id)
             shared_world = await self.bot.db.get_world(OPEN_WORLD_SCOPE_ID)
             local_settings = local_world.get(WORLD_SETTINGS_KEY, {}) if isinstance(local_world, dict) else {}
@@ -167,7 +167,7 @@ class Tasks(commands.Cog):
             scope_id = int(guild.id)
             announcement = None
             try:
-                async with self.bot.db.lock:
+                async with self.bot.db.scope_lock(scope_id):
                     world = await self.bot.db.get_world(scope_id)
                     before = self._world_announcement_snapshot(world)
                     auction_changed = await economy._settle_expired_auctions(scope_id, world)
@@ -469,7 +469,7 @@ class Tasks(commands.Cog):
         world: dict,
         now: float,
     ) -> tuple[list[int], list[int]] | None:
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope_id):
             profile = await self.bot.db.get_profile(scope_id, user_id)
             settings = profile.get("settings", {})
             if not isinstance(settings, dict):
@@ -511,7 +511,7 @@ class Tasks(commands.Cog):
         batch_indexes: list[int],
     ) -> None:
         changed = False
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope_id):
             profile = await self.bot.db.get_profile(scope_id, user_id)
             plants = profile.get("plants", [])
             queue = profile.get("processing_queue", [])

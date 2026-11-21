@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import asyncio
 from copy import deepcopy
 from types import SimpleNamespace
@@ -40,6 +41,17 @@ class MemoryDatabase:
         self.world = {"world_mode_config": config}
         self.profile = profile
         self.dirty_profiles = set()
+
+    def scope_lock(self, scope_id):
+        return self.lock
+
+    def account_lock(self, user_id):
+        return self.lock
+
+    @asynccontextmanager
+    async def locked_scopes(self, *scope_ids):
+        async with self.lock:
+            yield
 
     async def get_world(self, scope_id):
         return self.world

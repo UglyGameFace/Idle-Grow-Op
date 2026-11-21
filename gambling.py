@@ -193,7 +193,7 @@ class BlackjackView(discord.ui.View):
                 "🃏 Blackjack escrow already reconciled",
                 discord.Color.gold(),
             )
-            async with self.cog.bot.db.lock:
+            async with self.cog.bot.db.scope_lock(self.scope_id):
                 profile = await self.cog.bot.db.get_profile(self.scope_id, self.user_id)
                 if reconcile_expired_casino_escrow(profile, now=time.time()):
                     self.cog.bot.db.mark_profile_dirty(self.scope_id, self.user_id)
@@ -285,7 +285,7 @@ class Gambling(commands.Cog):
         game_error = None
         result = None
         bet = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             balance = max(0, int(profile.get("grams", 0) or 0))
             bet = _parse_bet(raw_bet, balance, min_bet=int(min_bet), max_bet=max_bet)
             if bet is None:
@@ -464,7 +464,7 @@ class Gambling(commands.Cog):
         if await jail_guard(ctx,profile,"gamble"): return
         blackjack_error=None
         wager=None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             if reconcile_expired_casino_escrow(profile, now=time.time()):
                 self.bot.db.mark_profile_dirty(scope.scope_id,ctx.author.id)
             if CASINO_ESCROW_KEY in profile:
@@ -488,7 +488,7 @@ class Gambling(commands.Cog):
             result = "tie" if view.value(dealer) == 21 else "win"
             payout = wager if result == "tie" else int(wager * 2.5)
             natural_error = None
-            async with self.bot.db.lock:
+            async with self.bot.db.scope_lock(scope.scope_id):
                 profile = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
                 if reconcile_expired_casino_escrow(profile, now=time.time()):
                     self.bot.db.mark_profile_dirty(scope.scope_id, ctx.author.id)
@@ -514,7 +514,7 @@ class Gambling(commands.Cog):
         try:
             view.message=await ctx.send(embed=embed,view=view)
         except Exception:
-            async with self.bot.db.lock:
+            async with self.bot.db.scope_lock(scope.scope_id):
                 profile = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
                 if blackjack_escrow_amount(profile) == wager:
                     profile["grams"] = int(profile.get("grams", 0) or 0) + wager

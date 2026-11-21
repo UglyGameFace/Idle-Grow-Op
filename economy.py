@@ -489,7 +489,7 @@ class Economy(commands.Cog):
         if await jail_guard(ctx, sender, "trade"):
             return
         transfer_error = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             receiver = await self.bot.db.get_profile(scope.scope_id, target.id)
             sender_balance = max(0, int(sender.get("grams", 0)))
             if sender_balance < transfer_amount:
@@ -707,7 +707,7 @@ class Economy(commands.Cog):
             return False, f"🔒 **{clean_name.title()}** is level locked."
 
         purchase_error = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             if (
                 item.get("type") in {"equipment", "tool", "defense"}
                 and inv_get(user, clean_name) > 0
@@ -805,7 +805,7 @@ class Economy(commands.Cog):
         sold_log = []
         total_earnings = 0
         sale_error = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             stash = user.setdefault("flower_stash", {})
             if amount.lower() == "all":
                 sale_items = [(name, max(0, int(qty))) for name, qty in list(stash.items()) if int(qty) > 0]
@@ -874,7 +874,7 @@ class Economy(commands.Cog):
         sold_log = []
         total_earnings = 0
         sale_error = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             stash = user.setdefault("concentrates", {})
             if amount.lower() == "all":
                 sale_items = [(name, max(0, int(qty))) for name, qty in list(stash.items()) if int(qty) > 0]
@@ -951,7 +951,7 @@ class Economy(commands.Cog):
             require_multiplayer(scope, "auction")
         except WorldModeDenied as exc:
             return await ctx.send(str(exc))
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             await self._settle_expired_auctions(scope.scope_id, world)
             auctions = dict(world.get("auctions", {}))
         if not auctions:
@@ -985,7 +985,7 @@ class Economy(commands.Cog):
         clean_item = item_name.lower().strip()
         list_error = None
         auction_id = None
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             await self._settle_expired_auctions(scope.scope_id, world)
             if inv_get(user, clean_item) < 1 or not inv_take(user, clean_item, 1):
                 list_error = f"❌ You don\'t have **{clean_item}**."
@@ -1020,7 +1020,7 @@ class Economy(commands.Cog):
         bid_error = None
         bought_out = False
         valid_bid = 0
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             await self._settle_expired_auctions(scope.scope_id, world)
             auctions = world.setdefault("auctions", {})
             auction = auctions.get(auction_id)

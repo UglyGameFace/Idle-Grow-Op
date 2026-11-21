@@ -251,7 +251,7 @@ class NotificationPreferencesCog(commands.Cog):
     ) -> tuple[GameScope, NotificationPreferences]:
         scope, current = await self.get_state(guild_id, user_id)
         updated = toggle_notification_preference(current, target)
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             profile = await self.bot.db.get_profile(scope.scope_id, int(user_id))
             settings = profile.get("settings")
             if not isinstance(settings, dict):

@@ -166,7 +166,7 @@ class Quick(commands.Cog):
 
         qplant_error = None
         planted = []
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             plants = profile.setdefault("plants", [])
             max_pots = effective_pot_capacity(profile, scope)
             free_slots = max(0, max_pots - len(plants))

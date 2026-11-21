@@ -34,8 +34,8 @@ def test_farming_mutations_run_under_the_database_lock():
     plant = source.split("async def plant", 1)[1].split("async def harvest", 1)[0]
     harvest = source.split("async def harvest", 1)[1].split("async def status", 1)[0]
 
-    assert "async with self.bot.db.lock:" in plant
-    assert "async with self.bot.db.lock:" in harvest
+    assert "async with self.bot.db.scope_lock(scope.scope_id):" in plant
+    assert "async with self.bot.db.scope_lock(scope.scope_id):" in harvest
     assert "inv_take(user, seed_item_name, 1)" in plant
     assert "calculate_harvest_outcome(" in harvest
     assert "effective_pot_capacity(user, scope)" in plant

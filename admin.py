@@ -63,7 +63,7 @@ class Admin(commands.Cog):
 
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, target.id)
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             profile = await self.bot.db.get_profile(scope.scope_id, target.id)
             profile["grams"] = int(amount)
             self.bot.db.mark_profile_dirty(scope.scope_id, target.id)
@@ -83,7 +83,7 @@ class Admin(commands.Cog):
 
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, target.id)
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             profile = await self.bot.db.get_profile(scope.scope_id, target.id)
             inv_add(profile, clean_name, quantity)
             self.bot.db.mark_profile_dirty(scope.scope_id, target.id)
@@ -99,7 +99,7 @@ class Admin(commands.Cog):
 
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, target.id)
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             profile = await self.bot.db.get_profile(scope.scope_id, target.id)
             profile["level"] = validated_level
             profile["xp"] = 0
@@ -127,7 +127,7 @@ class Admin(commands.Cog):
         except asyncio.TimeoutError:
             return await ctx.send("❌ Cancelled.")
 
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(scope.scope_id):
             profile = await self.bot.db.get_profile(scope.scope_id, target.id)
             reset_gameplay_profile(profile)
             self.bot.db.mark_profile_dirty(scope.scope_id, target.id)

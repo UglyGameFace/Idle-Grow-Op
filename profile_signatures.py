@@ -939,7 +939,7 @@ class ProfileSignatures(commands.Cog):
         key: str,
         entry: dict[str, Any],
     ) -> None:
-        async with self.bot.db.lock:
+        async with self.bot.db.account_lock(int(user_id)):
             account = await self.bot.db.get_account(int(user_id))
             identity = account.setdefault(IDENTITY_KEY, {})
             platforms = identity.setdefault("platforms", {})
@@ -957,7 +957,7 @@ class ProfileSignatures(commands.Cog):
         self._schedule_user_card_cleanup(int(user_id))
 
     async def remove_platform(self, user_id: int, key: str) -> None:
-        async with self.bot.db.lock:
+        async with self.bot.db.account_lock(int(user_id)):
             account = await self.bot.db.get_account(int(user_id))
             identity = account.get(IDENTITY_KEY)
             if isinstance(identity, dict):
@@ -974,7 +974,7 @@ class ProfileSignatures(commands.Cog):
         signature_enabled: bool | None = None,
         visible_fields: set[str] | None = None,
     ) -> None:
-        async with self.bot.db.lock:
+        async with self.bot.db.account_lock(int(user_id)):
             account = await self.bot.db.get_account(int(user_id))
             privacy = account.setdefault(GLOBAL_PRIVACY_KEY, {})
             if signature_enabled is not None:
@@ -994,7 +994,7 @@ class ProfileSignatures(commands.Cog):
         signature_disabled: bool | None = None,
         hidden_fields: set[str] | None = None,
     ) -> None:
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(int(guild_id)):
             profile = await self.bot.db.get_profile(int(guild_id), int(user_id))
             privacy = profile.setdefault(GUILD_PRIVACY_KEY, {})
             if signature_disabled is not None:
@@ -1428,7 +1428,7 @@ class ProfileSignatures(commands.Cog):
         return message if footer == SIGNATURE_MARKER else None
 
     async def _clear_state(self, guild_id: int, channel_id: int) -> None:
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(int(guild_id)):
             world = await self.bot.db.get_world(int(guild_id))
             raw_state = world.get(SIGNATURE_STATE_KEY)
             if isinstance(raw_state, dict) and str(channel_id) in raw_state:
@@ -1445,7 +1445,7 @@ class ProfileSignatures(commands.Cog):
         fingerprint: str,
         updated_at: float,
     ) -> None:
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(int(guild_id)):
             world = await self.bot.db.get_world(int(guild_id))
             state = world.setdefault(SIGNATURE_STATE_KEY, {})
             state[str(channel_id)] = {
@@ -1769,7 +1769,7 @@ class ProfileSignatures(commands.Cog):
                             pass
                 await self._clear_state(guild.id, channel_id)
 
-        async with self.bot.db.lock:
+        async with self.bot.db.scope_lock(guild.id):
             mutable_world = await self.bot.db.get_world(guild.id)
             if SIGNATURE_STATE_KEY in mutable_world:
                 mutable_world.pop(SIGNATURE_STATE_KEY, None)
