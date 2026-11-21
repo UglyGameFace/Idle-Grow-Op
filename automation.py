@@ -15,7 +15,7 @@ from typing import Any
 
 from discord.ext import commands
 
-from economy_integrity import calculate_harvest_outcome, require_positive_amount
+from economy_integrity import calculate_harvest_outcome, merge_concentrate_quality, require_positive_amount
 from game_data import CONCENTRATE_TYPES, GROWTH_CYCLES
 from persistence_context import GuildContextRequired, require_guild_id
 from plant_lifecycle import (
@@ -106,6 +106,7 @@ def run_automation(
     if queue:
         remaining: list[Any] = []
         collected: dict[str, int] = {}
+        quality_additions: list = []
         for item in queue:
             if not isinstance(item, dict) or float(item.get("finish_time", now + 1)) > now:
                 remaining.append(item)
@@ -120,8 +121,10 @@ def run_automation(
                 remaining.append(item)
                 continue
             collected[c_type] = collected.get(c_type, 0) + qty
+            quality_additions.append((c_type, qty, item.get("flower_sources")))
         if collected:
             profile["processing_queue"] = remaining
+            merge_concentrate_quality(profile, quality_additions)
             concentrates = profile.setdefault("concentrates", {})
             for c_type, qty in collected.items():
                 concentrates[c_type] = max(0, int(concentrates.get(c_type, 0))) + qty

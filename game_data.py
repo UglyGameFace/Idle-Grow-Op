@@ -81,12 +81,12 @@ SHOP_ITEMS = {
 }
 
 CONCENTRATE_TYPES = {
-    "hash": {"level_req": 3, "req_item": None, "yield_ratio": 0.20, "value_mult": 2.0},
-    "wax": {"level_req": 8, "req_item": "bho setup", "yield_ratio": 0.15, "value_mult": 3.5},
-    "shatter": {"level_req": 15, "req_item": "bho setup", "yield_ratio": 0.12, "value_mult": 4.5},
-    "rosin": {"level_req": 20, "req_item": "rosin press", "yield_ratio": 0.18, "value_mult": 5.0},
-    "live resin": {"level_req": 30, "req_item": "rosin press", "yield_ratio": 0.10, "value_mult": 7.0},
-    "diamonds": {"level_req": 50, "req_item": "rosin press", "yield_ratio": 0.05, "value_mult": 12.0},
+    "hash": {"level_req": 3, "req_item": None, "yield_ratio": 0.20, "value_mult": 2.0, "premium": 1.1},
+    "wax": {"level_req": 8, "req_item": "bho setup", "yield_ratio": 0.15, "value_mult": 3.5, "premium": 1.15},
+    "shatter": {"level_req": 15, "req_item": "bho setup", "yield_ratio": 0.12, "value_mult": 4.5, "premium": 1.2},
+    "rosin": {"level_req": 20, "req_item": "rosin press", "yield_ratio": 0.18, "value_mult": 5.0, "premium": 1.25},
+    "live resin": {"level_req": 30, "req_item": "rosin press", "yield_ratio": 0.10, "value_mult": 7.0, "premium": 1.35},
+    "diamonds": {"level_req": 50, "req_item": "rosin press", "yield_ratio": 0.05, "value_mult": 12.0, "premium": 1.5},
 }
 
 SPECIAL_EVENTS = {

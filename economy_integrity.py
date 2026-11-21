@@ -36,9 +36,91 @@ def require_positive_amount(value: Any, *, minimum: int = 1) -> int:
 CONCENTRATE_BASE_VALUE = 50
 
 
+def batch_input_value(flower_sources: Any) -> float:
+    """Weighted-average base_value of the flower that fed one lab batch.
+
+    ``flower_sources`` is the per-strain reservation recorded when the
+    batch started. Missing or unrecorded feed prices at the Schwag floor:
+    unrecorded flower is assumed to be the worst flower.
+    """
+    from game_data import GROWTH_CYCLES
+
+    if not isinstance(flower_sources, dict) or not flower_sources:
+        return float(GROWTH_CYCLES["schwag"]["base_value"])
+    total = 0
+    weighted = 0.0
+    for strain, raw_qty in flower_sources.items():
+        try:
+            qty = int(raw_qty)
+        except (TypeError, ValueError):
+            continue
+        if qty <= 0:
+            continue
+        data = GROWTH_CYCLES.get(str(strain).strip().lower())
+        value = float(data["base_value"]) if data else float(GROWTH_CYCLES["schwag"]["base_value"])
+        weighted += value * qty
+        total += qty
+    if total <= 0:
+        return float(GROWTH_CYCLES["schwag"]["base_value"])
+    return weighted / total
+
+
+def merge_concentrate_quality(profile: dict, additions: Any) -> None:
+    """Fold finished batches into the stock's tracked input quality.
+
+    ``additions`` is a list of (concentrate_type, grams, flower_sources)
+    for every batch collected in one round. The stock's quality record
+    (profile["concentrate_quality"][type]) is the grams-weighted average
+    base_value of the flower behind the grams currently in stock, so good
+    flower makes valuable concentrate and trash flower makes cheap
+    concentrate. Call BEFORE the collected grams are added to
+    profile["concentrates"].
+    """
+    stock = profile.get("concentrates", {})
+    quality = profile.setdefault("concentrate_quality", {})
+    by_type: dict[str, list] = {}
+    for c_type, qty, sources in additions:
+        by_type.setdefault(str(c_type).strip().lower(), []).append((int(qty), sources))
+    for c_type, parts in by_type.items():
+        old_grams = max(0, int(stock.get(c_type, 0)))
+        old_value = quality.get(c_type)
+        weighted = 0.0
+        grams = 0
+        if old_grams > 0 and isinstance(old_value, (int, float)):
+            weighted += float(old_value) * old_grams
+            grams += old_grams
+        for qty, sources in parts:
+            if qty <= 0:
+                continue
+            weighted += batch_input_value(sources) * qty
+            grams += qty
+        if grams > 0:
+            quality[c_type] = weighted / grams
+
+
+def stock_input_value(profile: dict, concentrate_type: str, conc_data: dict) -> float:
+    """The input-flower value a player's current stock of a type prices on.
+
+    Tracked quality wins. Stock with no quality record is legacy stock
+    from before quality pricing: it resolves to the exact input value
+    that reproduces its pre-quality price ($50 x value_mult) under the
+    quality formula, so no existing player's stock changes price.
+    """
+    quality = profile.get("concentrate_quality", {})
+    tracked = quality.get(str(concentrate_type).strip().lower())
+    if isinstance(tracked, (int, float)) and float(tracked) > 0:
+        return float(tracked)
+    value_mult = float(conc_data.get("value_mult", 2.0))
+    yield_ratio = float(conc_data.get("yield_ratio", 0.15)) or 0.15
+    premium = float(conc_data.get("premium", 1.0)) or 1.0
+    return CONCENTRATE_BASE_VALUE * value_mult * yield_ratio / premium
+
+
 def concentrate_unit_value(
     value_mult: Any,
     *,
+    input_value: float | None = None,
+    conc_data: dict | None = None,
     market_multiplier: float = 1.0,
     district_multiplier: float = 1.0,
     prestige_multiplier_value: float = 1.0,
@@ -47,18 +129,30 @@ def concentrate_unit_value(
 
     Both the sale itself (/sellconc) and every value shown to the player
     (the lab stock display) price through here, so the number a player
-    sees is the number they are paid. Base: $50 x the concentrate's
-    value_mult, scaled by market mood, district control, and prestige.
+    sees is the number they are paid.
+
+    Quality pricing (input_value given): a gram is worth the flower that
+    made it, concentrated — input_value x premium / yield_ratio, where
+    premium is the type's processing premium over selling the flower
+    raw (1.10x-1.50x). Trash flower makes cheap concentrate; top-shelf
+    flower makes top-shelf concentrate. Without input_value, the legacy
+    flat price applies: $50 x value_mult. Either way the result scales
+    by market mood, district control, and prestige.
     """
-    try:
-        mult = float(value_mult)
-    except (TypeError, ValueError):
-        mult = 2.0
+    if input_value is not None and conc_data is not None:
+        yield_ratio = float(conc_data.get("yield_ratio", 0.15)) or 0.15
+        premium = float(conc_data.get("premium", 1.0)) or 1.0
+        base = float(input_value) * premium / yield_ratio
+    else:
+        try:
+            mult = float(value_mult)
+        except (TypeError, ValueError):
+            mult = 2.0
+        base = CONCENTRATE_BASE_VALUE * mult
     return max(
         0,
         int(
-            CONCENTRATE_BASE_VALUE
-            * mult
+            base
             * max(0.0, float(market_multiplier))
             * max(0.0, float(district_multiplier))
             * max(0.0, float(prestige_multiplier_value))

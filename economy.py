@@ -10,6 +10,7 @@ from seasons import season_at, spotlight_multiplier
 
 from economy_integrity import (
     concentrate_unit_value,
+    stock_input_value,
     pot_upgrade_capacity,
     require_positive_amount,
     validate_auction_prices,
@@ -960,9 +961,12 @@ class Economy(commands.Cog):
                             sale_items = [(clean_name, quantity)]
             if sale_error is None:
                 for concentrate_type, quantity in sale_items:
-                    multiplier = max(0.0, float(CONCENTRATE_TYPES.get(concentrate_type, {}).get("value_mult", 2.0)))
+                    conc_data = CONCENTRATE_TYPES.get(concentrate_type, {})
+                    multiplier = max(0.0, float(conc_data.get("value_mult", 2.0)))
                     unit_price = concentrate_unit_value(
                         multiplier,
+                        input_value=stock_input_value(user, concentrate_type, conc_data),
+                        conc_data=conc_data,
                         market_multiplier=market_multiplier,
                         district_multiplier=district_multiplier,
                         prestige_multiplier_value=prestige_multiplier(user),
@@ -971,6 +975,9 @@ class Economy(commands.Cog):
                     stash[concentrate_type] = max(0, int(stash.get(concentrate_type, 0))) - quantity
                     if stash[concentrate_type] <= 0:
                         stash.pop(concentrate_type, None)
+                        quality = user.get("concentrate_quality")
+                        if isinstance(quality, dict):
+                            quality.pop(concentrate_type, None)
                     sold_log.append(f"{quantity}g {concentrate_type.title()}")
                 user["grams"] = max(0, int(user.get("grams", 0))) + total_earnings
                 stats = user.setdefault("stats", {})

@@ -20,7 +20,7 @@ An endless idle growing game that lives entirely inside Discord — there is no 
 ## Features
 
 - **Farming** — 15 strains, pots and yield gear, weather that changes growth and prices
-- **Lab** — turn flower into wax, shatter, rosin, live resin, and diamonds
+- **Lab** — turn flower into wax, shatter, rosin, live resin, and diamonds; the product is worth what the flower was — top-shelf flower makes top-shelf concentrates
 - **Live market** — per-strain prices with surges and crashes, market-wide boom/crash events, world announcements when something big moves
 - **Economy** — clean & dirty cash, laundering, player auctions with full escrow, transfers
 - **Progression** — levels, daily quests, daily streaks, 38 achievements, prestige, Grow Crew automation
