@@ -4,6 +4,7 @@ import time
 
 import discord
 from discord.ext import commands
+from responder import GameResponder
 
 from economy_integrity import (
     pot_upgrade_capacity,
@@ -505,6 +506,7 @@ class Economy(commands.Cog):
 
     @commands.hybrid_command(name="leaderboard", aliases=["lb", "top", "rich"])
     async def leaderboard(self, ctx):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
@@ -530,6 +532,7 @@ class Economy(commands.Cog):
 
     @commands.hybrid_command(name="inventory", aliases=["inv", "bag", "stash"])
     async def inventory(self, ctx):
+        ctx = GameResponder.from_context(ctx)
         scope, user = await self._profile(ctx)
         items = _inv_dict(user)
         flower = user.get("flower_stash", {})
@@ -789,6 +792,7 @@ class Economy(commands.Cog):
 
     @commands.hybrid_command(name="sell")
     async def sell(self, ctx, amount: str = "all", *, strain_name: str = None):
+        ctx = GameResponder.from_context(ctx)
         scope, user = await self._profile(ctx)
         if await jail_guard(ctx, user, "sell"):
             return
@@ -951,6 +955,7 @@ class Economy(commands.Cog):
 
     @commands.hybrid_group(invoke_without_command=True)
     async def auction(self, ctx):
+        ctx = GameResponder.from_context(ctx)
         scope, world = await self._world(ctx)
         try:
             require_multiplayer(scope, "auction")
@@ -977,6 +982,7 @@ class Economy(commands.Cog):
 
     @auction.command(name="list")
     async def auction_list(self, ctx, item_name: str, start_price: int, buyout: int = 0):
+        ctx = GameResponder.from_context(ctx)
         try:
             valid_start, valid_buyout = validate_auction_prices(start_price, buyout)
         except ValueError as exc:
@@ -1016,6 +1022,7 @@ class Economy(commands.Cog):
 
     @commands.hybrid_command(name="bid")
     async def bid(self, ctx, auction_id: str, amount: int):
+        ctx = GameResponder.from_context(ctx)
         scope, user = await self._profile(ctx)
         try:
             require_multiplayer(scope, "auction")

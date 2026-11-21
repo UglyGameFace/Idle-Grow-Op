@@ -9,11 +9,17 @@ import pytest
 # every hub-routed command it must be replaced by SAFE_HUB_COMMANDS itself
 # so the contract can never drift from the hub's allow-list.
 CONVERTED_COMMANDS = [
+    "auction",
+    "auction list",
+    "bid",
     "collect",
     "harvest",
+    "inventory",
     "lab",
+    "leaderboard",
     "plant",
     "process",
+    "sell",
     "status",
 ]
 
