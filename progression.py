@@ -240,7 +240,8 @@ class Progression(commands.Cog):
             "**You keep:** achievements, lifetime stats, your crew, your daily streak, "
             "and your settings.\n"
             f"**You gain:** Prestige {current + 1} — a permanent **+{next_bonus}%** "
-            "on sell prices and lab values, plus stronger crime payouts."
+            "on sell prices and lab values, plus stronger crime payouts.\n"
+            "♾️ **Prestige has no cap.** It stacks forever — there is always another run."
         )
         view = PrestigeConfirmView(self, scope.scope_id, ctx.author.id)
         message = await ctx.send(embed=embed, view=view)
@@ -257,6 +258,7 @@ class Progression(commands.Cog):
         embed.add_field(name="Level", value=f"**{level:,}**", inline=True)
         embed.add_field(name="XP", value=f"**{xp:,}/{next_level_xp:,}**", inline=True)
         embed.add_field(name="Prestige", value=f"**{max(0, int(profile.get('prestige', 0))):,}**", inline=True)
+        embed.set_footer(text="♾️ No finish line — levels and prestige stack without limit.")
         await ctx.send(embed=embed)
 
 
