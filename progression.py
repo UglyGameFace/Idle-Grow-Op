@@ -4,6 +4,8 @@ from responder import GameResponder
 
 from casino_contracts import blackjack_escrow_amount
 from persistence_context import GuildContextRequired, require_guild_id
+from game_data import GROWTH_CYCLES
+from seasons import next_season, season_at, season_goal_progress
 from progression_core import (
     PRESTIGE_REQUIRED_LEVEL,
     check_achievements,
@@ -246,6 +248,49 @@ class Progression(commands.Cog):
         view = PrestigeConfirmView(self, scope.scope_id, ctx.author.id)
         message = await ctx.send(embed=embed, view=view)
         view.message = message
+
+    @commands.hybrid_command(name="season")
+    async def season(self, ctx):
+        """Show the active season, its spotlight strain, and your season goals."""
+        ctx = GameResponder.from_context(ctx)
+        _, profile = await self._profile(ctx)
+        active = season_at()
+        if active is None:
+            upcoming, starts_on = next_season()
+            display = GROWTH_CYCLES.get(upcoming.spotlight_strain, {}).get(
+                "display_name", upcoming.spotlight_strain.title()
+            )
+            embed = discord.Embed(
+                title="🗓️ No Season Running",
+                description=(
+                    f"Next up: {upcoming.emoji} **{upcoming.name}** starts **{starts_on.isoformat()}** "
+                    f"— {display} will sell for **+25%** while it runs."
+                ),
+                color=discord.Color.blurple(),
+            )
+            return await ctx.send(embed=embed)
+        season, instance_key, ends_on = active
+        display = GROWTH_CYCLES.get(season.spotlight_strain, {}).get(
+            "display_name", season.spotlight_strain.title()
+        )
+        embed = discord.Embed(
+            title=f"{season.emoji} {season.name}",
+            description=(
+                f"{season.tagline}\n"
+                f"**Spotlight:** {display} sells for **+25%** until **{ends_on.isoformat()}**."
+            ),
+            color=discord.Color.gold(),
+        )
+        for goal, progress, done in season_goal_progress(profile, season, instance_key):
+            mark = "✅" if done else "▫️"
+            shown = min(progress, goal.target)
+            embed.add_field(
+                name=f"{mark} {goal.label}",
+                value=f"**{shown:,}/{goal.target:,}** · Reward: ${goal.reward_cash:,} + {goal.reward_xp:,} XP",
+                inline=False,
+            )
+        embed.set_footer(text="Season goals reset every year — a returning season can be earned again.")
+        return await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="growlevel", aliases=["level", "lvl", "rank"])
     async def growlevel(self, ctx):

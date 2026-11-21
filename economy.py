@@ -6,6 +6,7 @@ import discord
 from discord.ext import commands
 from responder import GameResponder
 from market_core import market_board, strain_price_multiplier
+from seasons import season_at, spotlight_multiplier
 
 from economy_integrity import (
     concentrate_unit_value,
@@ -529,6 +530,20 @@ class Economy(commands.Cog):
         if event.get("name"):
             mood_line += f" · 🚨 **{event['name']}** active"
         embed.add_field(name="Conditions", value=mood_line, inline=False)
+        active_season = season_at()
+        if active_season is not None:
+            season, _key, ends_on = active_season
+            spotlight_display = GROWTH_CYCLES.get(season.spotlight_strain, {}).get(
+                "display_name", season.spotlight_strain.title()
+            )
+            embed.add_field(
+                name=f"{season.emoji} {season.name} — ends {ends_on.isoformat()}",
+                value=(
+                    f"**{spotlight_display}** sells for **+25%** all season. "
+                    "Season goals and rewards: `/season`"
+                ),
+                inline=False,
+            )
         embed.add_field(
             name="Street Prices (before mood, district & prestige)",
             value="\n".join(lines),
@@ -876,6 +891,7 @@ class Economy(commands.Cog):
                             base_value
                             * market_multiplier
                             * strain_price_multiplier(world, name)
+                            * spotlight_multiplier(name)
                             * district_multiplier
                             * prestige_multiplier(user)
                         ),

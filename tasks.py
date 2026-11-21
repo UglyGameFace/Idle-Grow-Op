@@ -9,6 +9,7 @@ from automation import automation_active, run_automation
 from guild_config import ANNOUNCEMENT_CHANNEL_KEY, GAME_CHANNEL_KEY, WORLD_SETTINGS_KEY
 from health_alerts import LoopHealthMonitor
 from market_core import advance_strain_prices
+from seasons import season_at
 from plant_lifecycle import plant_is_ready
 from notification_preferences import (
     ANNOUNCEMENT_ROLE_KEY,
@@ -224,6 +225,7 @@ class Tasks(commands.Cog):
             "event": dict(world.get("event") or {}),
             "weather": world.get("weather"),
             "market_multiplier": float(world.get("market_multiplier", 1.0)),
+            "season_key": str(world.get("season_key") or ""),
         }
 
     @staticmethod
@@ -253,6 +255,24 @@ class Tasks(commands.Cog):
                 ),
                 color=discord.Color.green(),
             )
+
+        new_season_key = str(world.get("season_key") or "")
+        if new_season_key and new_season_key != str(before.get("season_key") or ""):
+            active = season_at()
+            if active is not None and active[1] == new_season_key:
+                season, _key, ends_on = active
+                spotlight_display = GROWTH_CYCLES.get(season.spotlight_strain, {}).get(
+                    "display_name", season.spotlight_strain.title()
+                )
+                return discord.Embed(
+                    title=f"{season.emoji} A New Season Has Begun",
+                    description=(
+                        f"**{season.name}** is on. {season.tagline}\n"
+                        f"**{spotlight_display}** sells for **+25%** until **{ends_on.isoformat()}**.\n"
+                        "Season goals and rewards: `/season`"
+                    ),
+                    color=discord.Color.gold(),
+                )
 
         mover = world.get("last_market_mover") or {}
         if mover:
@@ -341,6 +361,11 @@ class Tasks(commands.Cog):
     def _advance_world(world: dict) -> bool:
         now = time.time()
         changed = False
+        active = season_at()
+        season_key = active[1] if active is not None else ""
+        if world.get("season_key") != season_key:
+            world["season_key"] = season_key
+            changed = True
         current_event = world.get("event")
 
         if current_event:
