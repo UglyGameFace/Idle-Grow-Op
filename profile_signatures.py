@@ -11,6 +11,7 @@ from typing import Any
 
 import discord
 from discord.ext import commands
+from responder import GameResponder
 
 from persistence_context import GuildContextRequired, require_guild_id
 from profile_signature_contracts import (
@@ -562,6 +563,7 @@ class ProfileSignatures(commands.Cog):
     )
     @commands.guild_only()
     async def profile_settings(self, ctx: commands.Context) -> None:
+        ctx = GameResponder.from_context(ctx)
         try:
             guild_id = require_guild_id(ctx)
         except GuildContextRequired as exc:

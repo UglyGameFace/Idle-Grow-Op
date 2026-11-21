@@ -3,43 +3,11 @@ import inspect
 import pytest
 from discord.ext import commands
 
-# Commands whose callbacks have been converted to enter through
-# GameResponder.from_context. This list grows cog by cog; when it covers
-# every hub-routed command it must be replaced by SAFE_HUB_COMMANDS itself
-# so the contract can never drift from the hub's allow-list.
-CONVERTED_COMMANDS = [
-    "auction",
-    "auction list",
-    "bid",
-    "blackjack",
-    "casino",
-    "casinolb",
-    "coinflip",
-    "collect",
-    "crash",
-    "cups",
-    "dice",
-    "harvest",
-    "heat",
-    "heist",
-    "heiststats",
-    "hilo",
-    "inventory",
-    "keno",
-    "lab",
-    "launder",
-    "leaderboard",
-    "plant",
-    "process",
-    "roulette",
-    "rps",
-    "sell",
-    "slots",
-    "status",
-    "steal",
-    "topheists",
-    "wheel",
-]
+# Every hub-routed command must enter through the responder: the contract
+# derives from the hub's own allow-list so it can never drift from it.
+from hub_shared import SAFE_HUB_COMMANDS
+
+CONVERTED_COMMANDS = sorted(SAFE_HUB_COMMANDS)
 
 
 def _command_callbacks():

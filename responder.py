@@ -51,8 +51,24 @@ class GameResponder:
         responder._context = ctx
         return responder
 
+    @property
+    def defer(self):
+        """The wrapped Context's ``defer`` when this responder wraps a real
+        invocation, else ``None``. Callbacks that acknowledge a slash
+        launch before doing slow work probe for a callable ``defer``; on
+        the hub path the dispatcher has already deferred the component
+        interaction, so there is nothing to acknowledge and this stays
+        ``None`` — exactly what the old adapter presented."""
+        if self._context is None:
+            return None
+        return self._context.defer
+
     async def send(self, content: str | None = None, **kwargs):
         if self._context is not None:
+            # Forward content positionally when present and omit it when
+            # not, exactly as the callback expressed it.
+            if content is None:
+                return await self._context.send(**kwargs)
             return await self._context.send(content, **kwargs)
         # Unlike editing an existing message, webhook sends reject view=None.
         # Some routed commands (such as /world-mode without player choices)
