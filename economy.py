@@ -5,6 +5,7 @@ import time
 import discord
 from discord.ext import commands
 from responder import GameResponder
+from market_core import market_board, strain_price_multiplier
 
 from economy_integrity import (
     pot_upgrade_capacity,
@@ -504,6 +505,39 @@ class Economy(commands.Cog):
             return await ctx.send(transfer_error)
         await ctx.send(f"💸 **Transferred:** ${transfer_amount:,} to {target.mention}.")
 
+    @commands.hybrid_command(name="market")
+    async def market(self, ctx):
+        """Show current strain prices and the market mood."""
+        ctx = GameResponder.from_context(ctx)
+        scope, user = await self._profile(ctx)
+        world = await self.bot.db.get_world(scope.scope_id)
+        mood = effective_market_multiplier(world, scope)
+        board = market_board(world)
+        lines = []
+        for name, mult in board:
+            base_value = int(GROWTH_CYCLES.get(name, {}).get("base_value", 0))
+            display = GROWTH_CYCLES.get(name, {}).get("display_name", name.title())
+            marker = "📈 " if mult >= 1.15 else "📉 " if mult <= 0.85 else ""
+            lines.append(
+                f"{marker}**{display}** — {int(mult * 100)}% "
+                f"(${max(0, int(base_value * mult)):,}/g)"
+            )
+        embed = discord.Embed(title="📊 Strain Market", color=discord.Color.gold())
+        event = world.get("event") or {}
+        mood_line = f"Market mood: **{int(mood * 100)}%** · Weather: **{world.get('weather', 'Unknown')}**"
+        if event.get("name"):
+            mood_line += f" · 🚨 **{event['name']}** active"
+        embed.add_field(name="Conditions", value=mood_line, inline=False)
+        embed.add_field(
+            name="Street Prices (before mood, district & prestige)",
+            value="\n".join(lines),
+            inline=False,
+        )
+        embed.set_footer(
+            text="Prices move every 15 minutes. Sell into a surge, plant what is climbing."
+        )
+        await ctx.send(embed=embed)
+
     @commands.hybrid_command(name="leaderboard", aliases=["lb", "top", "rich"])
     async def leaderboard(self, ctx):
         ctx = GameResponder.from_context(ctx)
@@ -840,6 +874,7 @@ class Economy(commands.Cog):
                         int(
                             base_value
                             * market_multiplier
+                            * strain_price_multiplier(world, name)
                             * district_multiplier
                             * prestige_multiplier(user)
                         ),
@@ -848,7 +883,7 @@ class Economy(commands.Cog):
                     stash[name] = max(0, int(stash.get(name, 0))) - quantity
                     if stash[name] <= 0:
                         stash.pop(name, None)
-                    sold_log.append(f"{quantity}g {name.title()}")
+                    sold_log.append(f"{quantity}g {name.title()} @ ${unit_price:,}/g")
                 user["grams"] = max(0, int(user.get("grams", 0))) + total_earnings
                 stats = user.setdefault("stats", {})
                 stats["total_earned"] = max(0, int(stats.get("total_earned", 0))) + total_earnings
@@ -860,7 +895,7 @@ class Economy(commands.Cog):
         embed.add_field(name="Sold", value="\n".join(sold_log), inline=False)
         embed.add_field(
             name="Earnings",
-            value=f"**${total_earnings:,}** (Market: {int(market_multiplier * 100)}%)",
+            value=f"**${total_earnings:,}** (Market mood: {int(market_multiplier * 100)}% · strain prices on `/market`)",
             inline=False,
         )
         await ctx.send(embed=embed)

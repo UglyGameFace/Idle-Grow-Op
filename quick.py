@@ -6,6 +6,7 @@ from discord.ext import commands
 from persistence_context import GuildContextRequired, require_guild_id
 from plant_lifecycle import MAX_PLANTS_PER_ACTION, plant_is_ready, stamp_plant_ready_at
 from progression_core import add_progress, check_achievements, daily_claimed_today
+from market_core import strain_price_multiplier
 from world_modes import (
     effective_market_multiplier,
     effective_pot_capacity,
@@ -141,7 +142,7 @@ class Quick(commands.Cog):
         seed_cost = _seed_cost(f"{strain} seed")
         average_yield = sum(data["yield"]) / 2
         market = effective_market_multiplier(world, scope)
-        revenue = average_yield * float(data.get("base_value", 0) or 0) * market
+        revenue = average_yield * float(data.get("base_value", 0) or 0) * market * strain_price_multiplier(world, strain)
         embed = discord.Embed(title=f"📊 Analysis: {strain.title()}", color=discord.Color.gold())
         embed.add_field(name="⏱️ Time", value=f"{int(float(data.get('time', 0)) / 60)} mins", inline=True)
         if seed_cost is None:

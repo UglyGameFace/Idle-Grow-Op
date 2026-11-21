@@ -29,6 +29,8 @@ from hub_components import (
     HubStealTargetSelect,
 )
 from responder import GameResponder
+from game_data import GROWTH_CYCLES
+from market_core import market_board
 from hub_shared import (
     CASINO_GAMES,
     HUB_PAGES,
@@ -360,6 +362,12 @@ class GameHubView(discord.ui.View):
                 "🏆",
                 row=1,
                 disabled=disabled,
+            )
+            self.add_action(
+                "market",
+                "Strain Prices",
+                "📊",
+                row=1,
             )
         elif self.page == "lab":
             self.add_item(HubConcentrateSelect(self, profile))
@@ -845,6 +853,7 @@ class GameHubView(discord.ui.View):
             "topheists": "topheists",
             "daily": "growdaily",
             "prestige": "prestige",
+            "market": "market",
             "quests": "growquests",
             "achievements": "growachievements",
             "level": "growlevel",
@@ -1080,6 +1089,20 @@ class GameHub(commands.Cog):
                     f"**{auction_id}** • {str(auction.get('item_name', 'item')).title()} • "
                     f"{_cash(auction.get('current_bid', 0))}"
                 )
+            board = market_board(world)
+            hot = ", ".join(
+                f"**{GROWTH_CYCLES.get(name, {}).get('display_name', name.title())}** {int(mult * 100)}%"
+                for name, mult in board[:3]
+            )
+            cold = ", ".join(
+                f"**{GROWTH_CYCLES.get(name, {}).get('display_name', name.title())}** {int(mult * 100)}%"
+                for name, mult in board[-2:]
+            )
+            embed.add_field(
+                name="Strain Prices",
+                value=f"📈 Hot: {hot}\n📉 Cold: {cold}\nFull board: `/market`",
+                inline=False,
+            )
             embed.add_field(
                 name="Auction House",
                 value="\n".join(lines) or "No active auctions.",
