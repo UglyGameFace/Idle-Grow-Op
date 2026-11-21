@@ -2,7 +2,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / "profile_signatures.py").read_text(encoding="utf-8")
+SOURCE = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("profile_signatures.py", "signature_links.py", "signature_views.py"))
 CONTRACT_SOURCE = (ROOT / "profile_signature_contracts.py").read_text(encoding="utf-8")
 SETUP_SOURCE = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("setup.py", "setup_views.py", "setup_shared.py"))
 SOCIAL_SOURCE = (ROOT / "social.py").read_text(encoding="utf-8")
