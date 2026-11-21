@@ -32,6 +32,27 @@ def _integer(value: Any, default: int = 0) -> int:
         return default
 
 
+PRESTIGE_REQUIRED_LEVEL = 50
+PRESTIGE_BONUS_PER_LEVEL = 0.05
+
+
+def prestige_level(profile: dict) -> int:
+    return max(0, _integer(profile.get("prestige", 0)))
+
+
+def prestige_multiplier(profile: dict) -> float:
+    """Permanent value multiplier earned from prestige levels.
+
+    Applied to flower sell prices and lab concentrate values; crime uses
+    its own tuned prestige scaling.
+    """
+    return 1.0 + PRESTIGE_BONUS_PER_LEVEL * prestige_level(profile)
+
+
+def prestige_eligible(profile: dict) -> bool:
+    return _integer(profile.get("level", 1), 1) >= PRESTIGE_REQUIRED_LEVEL
+
+
 def xp_needed_for_level(level: Any) -> int:
     """Return the canonical XP required to advance from the supplied level."""
     resolved = max(1, _integer(level, 1))
