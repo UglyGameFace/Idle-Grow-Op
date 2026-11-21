@@ -360,7 +360,17 @@ class Tasks(commands.Cog):
     @staticmethod
     def _advance_world(world: dict) -> bool:
         now = time.time()
-        changed = False
+        # Cadence guard: the cycle loop also fires once immediately at
+        # boot, so a restart landing just after a scheduled cycle would
+        # otherwise advance the world twice in ~2 minutes — double price
+        # steps, a rerolled weather, and two announcements. A world that
+        # advanced less than 12 minutes ago (the cycle is 15) sits this
+        # visit out; the stamp persists with the world record.
+        last_cycle = float(world.get("last_cycle_at", 0) or 0)
+        if now - last_cycle < 12 * 60:
+            return False
+        world["last_cycle_at"] = now
+        changed = True
         active = season_at()
         season_key = active[1] if active is not None else ""
         if world.get("season_key") != season_key:
