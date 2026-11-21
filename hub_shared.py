@@ -83,6 +83,7 @@ SAFE_HUB_COMMANDS = frozenset(
         "crew war",
         "district",
         "leaderboard",
+    "market",
         "casino",
         "casinolb",
         "coinflip",

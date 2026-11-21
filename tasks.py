@@ -15,6 +15,7 @@ from notification_preferences import (
     normalize_notification_preferences,
 )
 from game_data import (
+    GROWTH_CYCLES,
     SPECIAL_EVENTS,
     WEATHER_TYPES,
 )
@@ -224,6 +225,24 @@ class Tasks(commands.Cog):
                 color=discord.Color.green(),
             )
 
+        mover = world.get("last_market_mover") or {}
+        if mover:
+            strain_key = str(mover.get("strain", ""))
+            display = GROWTH_CYCLES.get(strain_key, {}).get(
+                "display_name", strain_key.title()
+            )
+            surged = float(mover.get("to", 1.0)) > float(mover.get("from", 1.0))
+            return discord.Embed(
+                title=f"{'📈 Strain Surge' if surged else '📉 Strain Crash'}",
+                description=(
+                    f"**{display}** {'surged' if surged else 'crashed'} from "
+                    f"**{float(mover.get('from', 1.0)):.2f}x** to "
+                    f"**{float(mover.get('to', 1.0)):.2f}x** street price.\n"
+                    f"Check the full board with `/market`."
+                ),
+                color=discord.Color.green() if surged else discord.Color.red(),
+            )
+
         if abs(delta) + MARKET_CHANGE_EPSILON < MAJOR_MARKET_CHANGE:
             return None
 
@@ -323,15 +342,15 @@ class Tasks(commands.Cog):
         fluctuation = random.uniform(0.95, 1.05)
         weather_price_modifier = WEATHER_TYPES.get(new_weather, {}).get("price", 1.0)
 
-        district_multiplier = 1.0
-        district = world.get("district", {})
-        if district.get("owner_crew_id") and now < float(district.get("expires_at", 0)):
-            district_multiplier = float(district.get("multiplier", 1.10))
-
+        # The district bonus is NOT baked in here: it belongs to the
+        # owning crew only and the sell paths already apply it per
+        # player. Baking it in paid it to everyone in the world — and
+        # twice to the owning crew.
         new_multiplier = max(
             0.5,
-            min(3.0, fluctuation * weather_price_modifier * district_multiplier),
+            min(3.0, fluctuation * weather_price_modifier),
         )
+        advance_strain_prices(world)
         world["weather"] = new_weather
         world["market_multiplier"] = new_multiplier
         history = world.setdefault("market_history", [])
@@ -600,3 +619,4 @@ class Tasks(commands.Cog):
 
 async def setup(bot):
     await bot.add_cog(Tasks(bot))
+from market_core import advance_strain_prices
