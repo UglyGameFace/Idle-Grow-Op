@@ -1,8 +1,7 @@
-import asyncio
 import inspect
-from types import SimpleNamespace
 
 import pytest
+from discord.ext import commands
 
 # Commands whose callbacks have been converted to enter through
 # GameResponder.from_context. This list grows cog by cog; when it covers
@@ -12,68 +11,77 @@ CONVERTED_COMMANDS = [
     "auction",
     "auction list",
     "bid",
+    "blackjack",
+    "casino",
+    "casinolb",
+    "coinflip",
     "collect",
+    "crash",
+    "cups",
+    "dice",
     "harvest",
     "heat",
     "heist",
     "heiststats",
+    "hilo",
     "inventory",
+    "keno",
     "lab",
     "launder",
     "leaderboard",
     "plant",
     "process",
+    "roulette",
+    "rps",
     "sell",
+    "slots",
     "status",
     "steal",
     "topheists",
+    "wheel",
 ]
 
 
-@pytest.fixture(scope="module")
-def loaded_bot():
-    from scoped_database import ScopedDatabaseManager
+def _command_callbacks():
+    from crime import Crime
+    from economy import Economy
+    from farming import Farming
+    from gambling import Gambling
+    from lab import Lab
+    from onboarding import Onboarding
+    from profile_signatures import ProfileSignatures
+    from progression import Progression
+    from social import Social
+    from world_modes import WorldModes
 
-    class SmokeBackend:
-        async def load(self, key):
-            return None
-
-        async def save_many(self, records):
-            return None
-
-        async def list_guild_leaderboard(self, guild_id, *, limit=10):
-            return []
-
-        async def list_guild_heist_leaderboard(self, guild_id, *, limit=10):
-            return []
-
-        async def list_guild_casino_leaderboard(
-            self, guild_id, *, metric="casino_total_profit", limit=10
-        ):
-            return []
-
-        async def list_notification_candidates(self, guild_ids):
-            return []
-
-    async def build():
-        import main
-
-        database = ScopedDatabaseManager(SmokeBackend(), flush_interval=3600)
-        await database.start()
-        main.bot.db = database
-        await main.load_extensions()
-        return main.bot, database
-
-    bot, database = asyncio.run(build())
-    yield bot
-    asyncio.run(database.close())
+    result = {}
+    for cls in (
+        Crime,
+        Economy,
+        Farming,
+        Gambling,
+        Lab,
+        Onboarding,
+        ProfileSignatures,
+        Progression,
+        Social,
+        WorldModes,
+    ):
+        for attr in vars(cls).values():
+            if isinstance(attr, commands.Group):
+                result[attr.name] = attr.callback
+                for sub in attr.commands:
+                    result[f"{attr.name} {sub.name}"] = sub.callback
+            elif isinstance(attr, commands.Command):
+                result[attr.name] = attr.callback
+    return result
 
 
 @pytest.mark.parametrize("command_name", CONVERTED_COMMANDS)
-def test_routed_callback_enters_through_responder(loaded_bot, command_name):
-    command = loaded_bot.get_command(command_name)
-    assert command is not None, command_name
-    source = inspect.getsource(command.callback)
+def test_routed_callback_enters_through_responder(command_name):
+    callbacks = _command_callbacks()
+    assert command_name in callbacks, command_name
+    source = inspect.getsource(callbacks[command_name])
     assert "GameResponder.from_context(ctx)" in source, command_name
 
 

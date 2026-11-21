@@ -9,6 +9,7 @@ from typing import Any
 
 import discord
 from discord.ext import commands
+from responder import GameResponder
 
 from casino_contracts import (
     CASINO_ESCROW_KEY,
@@ -306,6 +307,7 @@ class Gambling(commands.Cog):
 
     @commands.hybrid_command(name="casino", aliases=["gambleprofile"])
     async def casino_profile(self, ctx, target: discord.User = None):
+        ctx = GameResponder.from_context(ctx)
         target = target or ctx.author
         scope, profile = await self._profile(ctx, target.id)
         stats = profile.get("stats", {}) or {}
@@ -327,6 +329,7 @@ class Gambling(commands.Cog):
 
     @commands.hybrid_command(name="casinolb", aliases=["clb", "gamblinglb"])
     async def casinolb(self, ctx, game: str = "all"):
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
@@ -348,6 +351,7 @@ class Gambling(commands.Cog):
 
     @commands.hybrid_command(name="coinflip", aliases=["cf", "flip"])
     async def coinflip(self, ctx, arg1: str | None = None, arg2: str | None = None):
+        ctx = GameResponder.from_context(ctx)
         _, profile = await self._profile(ctx)
         balance = int(profile.get("grams", 0) or 0)
         token, choice = _pick_bet_and_choice(arg1=arg1, arg2=arg2, balance=balance, min_bet=int(_cfg("coinflip_min_bet", 10)), default_bet="100", default_choice="heads", aliases={"h":"heads","head":"heads","heads":"heads","t":"tails","tail":"tails","tails":"tails"}, valid={"heads","tails"})
@@ -360,6 +364,7 @@ class Gambling(commands.Cog):
 
     @commands.hybrid_command(name="slots", aliases=["slot"])
     async def slots(self, ctx, amount: str = "100"):
+        ctx = GameResponder.from_context(ctx)
         def resolve(bet):
             row = [random.choice(SLOTS_SYMBOLS) for _ in range(3)]
             payout = int(bet * SLOTS_PAYOUTS.get(row[0], 2) * 3) if len(set(row)) == 1 else int(bet * 1.5) if row[0] == row[1] or row[1] == row[2] else 0
@@ -371,6 +376,7 @@ class Gambling(commands.Cog):
 
     @commands.hybrid_command(name="dice", aliases=["roll"])
     async def dice(self, ctx, bet: str = "100", guess: str = "over", target: int = 50):
+        ctx = GameResponder.from_context(ctx)
         target = max(2, min(98, int(target)))
         mode = "over" if _norm(guess) in {"o","over","high","above",">"} else "under" if _norm(guess) in {"u","under","low","below","<"} else None
         if not mode:
@@ -388,6 +394,7 @@ class Gambling(commands.Cog):
 
     @commands.hybrid_command(name="hilo", aliases=["highlow", "hl"])
     async def hilo(self, ctx, arg1: str | None = None, arg2: str | None = None):
+        ctx = GameResponder.from_context(ctx)
         _, profile = await self._profile(ctx)
         token, choice = _pick_bet_and_choice(arg1=arg1,arg2=arg2,balance=int(profile.get("grams",0) or 0),min_bet=int(_cfg("hilo_min_bet",10)),default_bet="100",default_choice="high",aliases={"h":"high","hi":"high","high":"high","l":"low","lo":"low","low":"low","7":"7","seven":"7","mid":"7"},valid={"high","low","7"})
         if not token:
@@ -401,6 +408,7 @@ class Gambling(commands.Cog):
 
     @commands.hybrid_command(name="rps", aliases=["rockpaperscissors"])
     async def rps(self, ctx, arg1: str | None = None, arg2: str | None = None):
+        ctx = GameResponder.from_context(ctx)
         _, profile=await self._profile(ctx); token,choice=_pick_bet_and_choice(arg1=arg1,arg2=arg2,balance=int(profile.get("grams",0) or 0),min_bet=int(_cfg("rps_min_bet",10)),default_bet="100",default_choice="rock",aliases={"r":"rock","rock":"rock","p":"paper","paper":"paper","s":"scissors","scissor":"scissors","scissors":"scissors"},valid={"rock","paper","scissors"})
         if not token: return await self._usage(ctx,"✊ Rock Paper Scissors","/rps arg1:paper arg2:500","/rps arg1:500 arg2:scissors")
         def resolve(bet):
@@ -412,6 +420,7 @@ class Gambling(commands.Cog):
 
     @commands.hybrid_command(name="cups", aliases=["shell", "shellgame"])
     async def cups(self, ctx, arg1: str | None = None, arg2: str | None = None):
+        ctx = GameResponder.from_context(ctx)
         _,profile=await self._profile(ctx); bal=int(profile.get("grams",0) or 0); a1,a2=_norm(arg1),_norm(arg2); cup=None; token=None
         if a1 in {"1","2","3"} and _parse_bet(arg2,bal,min_bet=int(_cfg("cups_min_bet",10))) is not None: cup,token=int(a1),str(arg2)
         elif _parse_bet(arg1,bal,min_bet=int(_cfg("cups_min_bet",10))) is not None and a2 in {"1","2","3"}: cup,token=int(a2),str(arg1)
@@ -423,6 +432,7 @@ class Gambling(commands.Cog):
 
     @commands.hybrid_command(name="keno", aliases=["numbers", "pick"])
     async def keno(self, ctx, arg1=None,arg2=None,arg3=None,arg4=None):
+        ctx = GameResponder.from_context(ctx)
         _,profile=await self._profile(ctx); balance=int(profile.get("grams",0) or 0); tokens=[t for t in (arg1,arg2,arg3,arg4) if t]; picks=[]; bet_token=None
         for token in tokens:
             cleaned=_norm(token).rstrip(".!?,;:")
@@ -439,6 +449,7 @@ class Gambling(commands.Cog):
 
     @commands.hybrid_command(name="crash", aliases=["rocket"])
     async def crash(self, ctx, bet: str="100", cashout: float=2.0):
+        ctx = GameResponder.from_context(ctx)
         cashout=max(1.1,min(50.0,float(cashout)))
         def resolve(wager):
             point=round(max(1.0,(1-float(_cfg("crash_house_edge",.03)))/max(1e-9,1-random.random())),2)
@@ -450,6 +461,7 @@ class Gambling(commands.Cog):
     _WHEEL=[(0.0,8),(.5,10),(1.0,14),(1.5,10),(2.0,7),(3.0,4),(5.0,2),(10.0,1)]
     @commands.hybrid_command(name="wheel", aliases=["spin"])
     async def wheel(self, ctx, bet: str="100"):
+        ctx = GameResponder.from_context(ctx)
         def resolve(wager):
             mult=random.choice([m for m,w in self._WHEEL for _ in range(w)]); return {"payout":int(wager*mult),"mult":mult}
         result=await self._atomic_game(ctx,bet,"wheel",resolve,min_bet=int(_cfg("wheel_min_bet",10)))
@@ -458,6 +470,7 @@ class Gambling(commands.Cog):
 
     @commands.hybrid_command(name="blackjack", aliases=["bj"])
     async def blackjack(self, ctx, bet: str="200"):
+        ctx = GameResponder.from_context(ctx)
         guild_id=require_guild_id(ctx)
         scope=await resolve_game_scope(self.bot.db,guild_id,ctx.author.id)
         profile=await self.bot.db.get_profile(scope.scope_id,ctx.author.id)
@@ -524,6 +537,7 @@ class Gambling(commands.Cog):
 
     @commands.hybrid_command(name="roulette", aliases=["roul"])
     async def roulette(self, ctx, arg1=None,arg2=None):
+        ctx = GameResponder.from_context(ctx)
         _,profile=await self._profile(ctx); balance=int(profile.get("grams",0) or 0); aliases={"r":"red","b":"black","o":"odd","e":"even","l":"low","h":"high","green":"0","zero":"0"}
         def choice(v):
             t=aliases.get(_norm(v).replace(" ",""),_norm(v).replace(" ","")); return t if t in {"red","black","odd","even","low","high","1st12","2nd12","3rd12","0"} or (t.isdigit() and 0<=int(t)<=36) else None
