@@ -10,7 +10,7 @@ from persistence_scope import (
     guild_profile_key,
     guild_world_key,
 )
-from supabase_scoped_backend import CASINO_PROFIT_METRICS, REQUIRED_SCHEMA_VERSION
+from persistence_contracts import CASINO_PROFIT_METRICS, REQUIRED_SCHEMA_VERSION
 
 
 DSN = "postgresql://owner:password@ep-test.us-east-1.aws.neon.tech/idle_grow_op?sslmode=require"

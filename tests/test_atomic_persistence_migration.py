@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from supabase_scoped_backend import ATOMIC_SAVE_RPC
+from persistence_contracts import ATOMIC_SAVE_RPC
 
 
 ROOT = Path(__file__).resolve().parents[1]

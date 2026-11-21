@@ -76,14 +76,16 @@ def test_loader_fails_when_required_extension_fails():
     assert "raise RuntimeError" in source
 
 
-def test_supabase_runtime_dependency_is_declared():
+def test_neon_runtime_dependency_is_declared_and_supabase_is_gone():
     requirements = {
         line.strip().lower()
         for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     }
 
-    assert "supabase" in requirements
+    assert any(line.startswith("asyncpg") for line in requirements)
+    assert "supabase" not in requirements
+    assert not (ROOT / "supabase_scoped_backend.py").exists()
 
 
 def test_admin_reload_uses_root_extension_names():
@@ -118,13 +120,11 @@ def test_background_loops_use_native_cog_lifecycle_without_startup_guards():
 def test_online_banner_uses_verified_database_backend_not_hardcoded_supabase():
     from main import database_backend_label
     from neon_scoped_backend import NeonScopedBackend
-    from supabase_scoped_backend import SupabaseScopedBackend
 
     neon = NeonScopedBackend(
         "postgresql://owner:fake@ep-test.us-east-1.aws.neon.tech/idle_grow_op"
     )
     assert database_backend_label(neon) == "Neon PostgreSQL"
-    assert database_backend_label(SupabaseScopedBackend(object())) == "Supabase"
 
     class SmokeBackend:
         pass

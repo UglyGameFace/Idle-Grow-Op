@@ -3,13 +3,10 @@ from collections.abc import Mapping
 
 from neon_scoped_backend import NeonScopedBackend
 from scoped_database import ScopedDatabaseManager
-from supabase_scoped_backend import SupabaseScopedBackend
 
 
 IDLE_PERSISTENCE_BACKEND_ENV = "IDLE_PERSISTENCE_BACKEND"
 IDLE_NEON_DATABASE_URL_ENV = "IDLE_NEON_DATABASE_URL"
-IDLE_SUPABASE_URL_ENV = "IDLE_SUPABASE_URL"
-IDLE_SUPABASE_SERVICE_ROLE_KEY_ENV = "IDLE_SUPABASE_SERVICE_ROLE_KEY"
 
 
 class PersistenceConfigurationError(RuntimeError):
@@ -26,34 +23,25 @@ def _required_env(environ: Mapping[str, str], name: str) -> str:
 async def build_scoped_database(
     *,
     environ: Mapping[str, str] | None = None,
-    create_client_fn=None,
     flush_interval: float = 10,
 ) -> ScopedDatabaseManager:
     """Build, verify, and start the production scoped database manager.
 
-    Idle Grow uses dedicated environment names so other bots cannot
-    accidentally supply database credentials. The existing Supabase route
-    remains the default until Neon is explicitly selected; no automatic
-    cross-provider fallback is allowed if the new provider fails.
+    Idle Grow persists only to its dedicated Neon PostgreSQL database,
+    selected through the dedicated ``IDLE_NEON_DATABASE_URL`` setting so
+    other bots cannot accidentally supply database credentials. Neon is
+    the sole backend: there is no cross-provider fallback, and any
+    other ``IDLE_PERSISTENCE_BACKEND`` value is a configuration error.
     """
 
     env = environ if environ is not None else os.environ
-    selected = str(env.get(IDLE_PERSISTENCE_BACKEND_ENV, "supabase")).lower().strip()
-    if selected == "neon":
-        backend = NeonScopedBackend(_required_env(env, IDLE_NEON_DATABASE_URL_ENV))
-        await backend.start()
-    elif selected == "supabase":
-        url = _required_env(env, IDLE_SUPABASE_URL_ENV)
-        key = _required_env(env, IDLE_SUPABASE_SERVICE_ROLE_KEY_ENV)
-        if create_client_fn is None:
-            from supabase import create_client
-
-            create_client_fn = create_client
-        backend = SupabaseScopedBackend(create_client_fn(url, key))
-    else:
+    selected = str(env.get(IDLE_PERSISTENCE_BACKEND_ENV, "neon")).lower().strip()
+    if selected != "neon":
         raise PersistenceConfigurationError(
-            "IDLE_PERSISTENCE_BACKEND must be 'supabase' or 'neon'"
+            "IDLE_PERSISTENCE_BACKEND must be 'neon'"
         )
+    backend = NeonScopedBackend(_required_env(env, IDLE_NEON_DATABASE_URL_ENV))
+    await backend.start()
 
     try:
         await backend.verify_schema()

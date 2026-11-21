@@ -39,19 +39,20 @@ def test_notifications_batch_active_scope_candidates_and_commit_after_delivery()
     assert "self.bot.db.mark_profile_dirty(scope_id, user_id)" in source
 
 
-def test_supabase_batches_only_profiles_with_pending_notification_work():
+def test_neon_batches_only_profiles_with_pending_notification_work():
     migration = (
         ROOT / "migrations/004_batched_notification_candidates.sql"
     ).read_text(encoding="utf-8")
-    backend = (ROOT / "supabase_scoped_backend.py").read_text(encoding="utf-8")
+    backend = (ROOT / "neon_scoped_backend.py").read_text(encoding="utf-8")
+    contracts = (ROOT / "persistence_contracts.py").read_text(encoding="utf-8")
 
     assert "idle_grow_has_pending_notification_work" in migration
     assert "guild_profiles_pending_notification_work_idx" in migration
     assert "where has_pending_notification_work" in migration
     assert "p_guild_ids bigint[]" in migration
     assert "profile.guild_id = any" in migration
-    assert 'NOTIFICATION_BATCH_RPC = "idle_grow_list_notification_candidates"' in backend
-    assert "self.client.rpc(" in backend
+    assert 'NOTIFICATION_BATCH_RPC = "idle_grow_list_notification_candidates"' in contracts
+    assert "public.{NOTIFICATION_BATCH_RPC}($1::bigint[])" in backend
 
 
 def test_global_presence_does_not_read_a_single_guild_world():
