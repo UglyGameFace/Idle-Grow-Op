@@ -285,3 +285,37 @@ def test_gambling_is_converted():
             "roulette",
         ],
     )
+
+
+def test_social_is_converted_including_the_crew_tree():
+    from social import Social
+
+    _assert_converted(
+        Social,
+        "Social",
+        [
+            "profile",
+            "district",
+            "crew",
+            "crew create",
+            "crew join",
+            "crew leave",
+            "crew info",
+            "crew deposit",
+            "crew withdraw",
+            "crew war",
+        ],
+    )
+    # Crew war's cooldown is per-GUILD (one war per hour per server),
+    # and the registry spec must match the framework bucket exactly.
+    war = next(c for c in vars(Social)["crew"].commands if c.name == "war")
+    spec = panel_actions.PANEL_ACTIONS["crew war"].cooldown
+    assert spec.rate == war._buckets._cooldown.rate
+    assert spec.per == war._buckets._cooldown.per
+    assert spec.bucket == panel_actions.BUCKET_GUILD
+
+
+def test_sesh_starters_are_converted():
+    from sesh import Sesh
+
+    _assert_converted(Sesh, "Sesh", ["sesh", "movie", "karaoke"])
