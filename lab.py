@@ -5,6 +5,7 @@ from math import ceil
 
 import discord
 from discord.ext import commands
+from panel_actions import panel_action
 from responder import GameResponder
 
 from economy_integrity import (
@@ -97,6 +98,7 @@ class Lab(commands.Cog):
         self.bot = bot
 
     @commands.hybrid_command(name="process", aliases=["cook"])
+    @panel_action("process", cog="Lab")
     async def process(self, ctx, concentrate_type: str = None, amount: str = "1"):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -197,6 +199,7 @@ class Lab(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="collect", aliases=["collectlab"])
+    @panel_action("collect", cog="Lab")
     async def collect(self, ctx):
         """Collect all completed queued concentrate batches exactly once."""
         ctx = GameResponder.from_context(ctx)
@@ -306,6 +309,7 @@ class Lab(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="lab")
+    @panel_action("lab", cog="Lab")
     async def lab(self, ctx, conc_type: str = "shatter", amount: int = 10):
         """Play the manual extraction minigame with flower reserved up front."""
         ctx = GameResponder.from_context(ctx)
