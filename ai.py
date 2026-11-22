@@ -8,6 +8,7 @@ from typing import Any
 import aiohttp
 from discord.ext import commands
 
+from panel_actions import CooldownSpec, panel_action
 from responder import GameResponder
 from persistence_context import GuildContextRequired, require_guild_id
 
@@ -300,6 +301,7 @@ class AI(commands.Cog):
         lambda _ctx: commands.Cooldown(1, AI_COOLDOWN_SECONDS),
         commands.BucketType.user,
     )
+    @panel_action("chat", cog="AI", cooldown=CooldownSpec(1, AI_COOLDOWN_SECONDS))
     async def chat(self, ctx: commands.Context, *, message: str) -> None:
         """Ask the optional Idle Grow AI assistant for game help."""
         ctx = GameResponder.from_context(ctx)

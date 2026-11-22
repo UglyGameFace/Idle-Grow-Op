@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 
+from panel_actions import panel_action
 from responder import GameResponder
 import discord
 from discord import app_commands
@@ -524,6 +525,7 @@ class Setup(commands.Cog):
     @commands.hybrid_command(name="setup", description="Configure Idle Grow for this server")
     @commands.guild_only()
     @app_commands.default_permissions(manage_guild=True)
+    @panel_action("setup", cog="Setup", guild_only=True)
     async def setup_command(self, ctx: commands.Context) -> None:
         ctx = GameResponder.from_context(ctx)
         if not isinstance(ctx.author, discord.Member) or not _can_manage_guild(ctx.author):

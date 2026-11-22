@@ -7,6 +7,7 @@ from typing import Any
 import discord
 from discord import app_commands
 from discord.ext import commands
+from panel_actions import panel_action
 from responder import GameResponder
 
 from plant_lifecycle import plant_is_ready
@@ -530,6 +531,7 @@ class Onboarding(commands.Cog):
     )
     @app_commands.guild_only()
     @commands.guild_only()
+    @panel_action("help", cog="Onboarding", guild_only=True)
     async def help(self, ctx: commands.Context) -> None:
         ctx = GameResponder.from_context(ctx)
         await self._send_guide(ctx, self.build_help_embed())

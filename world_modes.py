@@ -6,6 +6,7 @@ from typing import Any
 
 import discord
 from discord.ext import commands
+from panel_actions import panel_action
 from responder import GameResponder
 
 from persistence_context import GuildContextRequired, require_guild_id
@@ -683,6 +684,7 @@ class WorldModes(commands.Cog):
         description="View or choose your Idle Grow world",
     )
     @commands.guild_only()
+    @panel_action("world-mode", cog="WorldModes", guild_only=True)
     async def world_mode(self, ctx: commands.Context) -> None:
         ctx = GameResponder.from_context(ctx)
         try:

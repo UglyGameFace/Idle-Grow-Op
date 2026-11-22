@@ -112,10 +112,13 @@ def _interaction(*, guild=True, user_id=42):
 
 @pytest.fixture(autouse=True)
 def _clean_registry():
-    snapshot = dict(panel_actions.PANEL_ACTIONS)
+    had_sell = "sell" in panel_actions.PANEL_ACTIONS
+    prior_sell = panel_actions.PANEL_ACTIONS.get("sell")
     yield
-    panel_actions.PANEL_ACTIONS.clear()
-    panel_actions.PANEL_ACTIONS.update(snapshot)
+    if had_sell:
+        panel_actions.PANEL_ACTIONS["sell"] = prior_sell
+    else:
+        panel_actions.PANEL_ACTIONS.pop("sell", None)
     panel_actions.GUARD._windows.clear()
 
 
@@ -319,3 +322,57 @@ def test_sesh_starters_are_converted():
     from sesh import Sesh
 
     _assert_converted(Sesh, "Sesh", ["sesh", "movie", "karaoke"])
+
+
+def test_progression_onboarding_profile_world_ai_automation_setup_converted():
+    from ai import AI
+    from automation import Automation
+    from onboarding import Onboarding
+    from profile_signatures import ProfileSignatures
+    from progression import Progression
+    from setup import Setup
+    from world_modes import WorldModes
+
+    _assert_converted(
+        Progression,
+        "Progression",
+        ["growdaily", "growquests", "growachievements", "prestige", "season", "growlevel"],
+    )
+    _assert_converted(Onboarding, "Onboarding", ["help"])
+    _assert_converted(ProfileSignatures, "ProfileSignatures", ["profile-settings"])
+    _assert_converted(WorldModes, "WorldModes", ["world-mode"])
+    _assert_converted(AI, "AI", ["chat"])
+    _assert_converted(Automation, "Automation", ["automation"])
+    _assert_converted(Setup, "Setup", ["setup"])
+    # Guild-only framework checks become registry flags.
+    for name in ("help", "profile-settings", "world-mode", "setup"):
+        assert panel_actions.PANEL_ACTIONS[name].guild_only, name
+    # Chat's dynamic cooldown factory ignored its context and always
+    # produced Cooldown(1, AI_COOLDOWN_SECONDS) per user — the spec
+    # carries exactly that.
+    import ai as ai_module
+
+    spec = panel_actions.PANEL_ACTIONS["chat"].cooldown
+    assert spec.rate == 1 and spec.per == ai_module.AI_COOLDOWN_SECONDS
+    assert spec.bucket == panel_actions.BUCKET_USER
+
+
+def test_registry_covers_the_whole_hub_allowlist():
+    # Importing every gameplay cog must register every routed action:
+    # this is the conversion program's completion contract.
+    import ai  # noqa: F401
+    import automation  # noqa: F401
+    import crime  # noqa: F401
+    import economy  # noqa: F401
+    import farming  # noqa: F401
+    import gambling  # noqa: F401
+    import lab  # noqa: F401
+    import onboarding  # noqa: F401
+    import profile_signatures  # noqa: F401
+    import progression  # noqa: F401
+    import sesh  # noqa: F401
+    import setup  # noqa: F401
+    import social  # noqa: F401
+    import world_modes  # noqa: F401
+
+    assert set(panel_actions.PANEL_ACTIONS) == set(SAFE_HUB_COMMANDS)

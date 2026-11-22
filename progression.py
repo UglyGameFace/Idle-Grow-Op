@@ -1,5 +1,6 @@
 import discord
 from discord.ext import commands
+from panel_actions import panel_action
 from responder import GameResponder
 
 from casino_contracts import blackjack_escrow_amount
@@ -122,12 +123,14 @@ class Progression(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="growdaily", aliases=["daily", "checkin", "claim"])
+    @panel_action("growdaily", cog="Progression")
     async def growdaily(self, ctx):
         """Claim the server-local daily grow reward."""
         ctx = GameResponder.from_context(ctx)
         await self._claim_daily(ctx)
 
     @commands.hybrid_command(name="growquests", aliases=["quests", "dq", "dailyquests"])
+    @panel_action("growquests", cog="Progression")
     async def growquests(self, ctx):
         ctx = GameResponder.from_context(ctx)
         scope, profile = await self._profile(ctx)
@@ -157,6 +160,7 @@ class Progression(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="growachievements", aliases=["achievements", "achs", "ach"])
+    @panel_action("growachievements", cog="Progression")
     async def growachievements(self, ctx):
         ctx = GameResponder.from_context(ctx)
         scope, profile = await self._profile(ctx)
@@ -218,6 +222,7 @@ class Progression(commands.Cog):
         await interaction.response.edit_message(content=None, embed=embed, view=view)
 
     @commands.hybrid_command(name="prestige")
+    @panel_action("prestige", cog="Progression")
     async def prestige(self, ctx):
         """Reset your save for a permanent prestige bonus (level 50+)."""
         ctx = GameResponder.from_context(ctx)
@@ -250,6 +255,7 @@ class Progression(commands.Cog):
         view.message = message
 
     @commands.hybrid_command(name="season")
+    @panel_action("season", cog="Progression")
     async def season(self, ctx):
         """Show the active season, its spotlight strain, and your season goals."""
         ctx = GameResponder.from_context(ctx)
@@ -293,6 +299,7 @@ class Progression(commands.Cog):
         return await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="growlevel", aliases=["level", "lvl", "rank"])
+    @panel_action("growlevel", cog="Progression")
     async def growlevel(self, ctx):
         ctx = GameResponder.from_context(ctx)
         _, profile = await self._profile(ctx)
