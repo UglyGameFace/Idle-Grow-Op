@@ -313,7 +313,7 @@ class Onboarding(commands.Cog):
             value=(
                 f"Tap **🎮 Play Game** below and use the highlighted section.\n"
                 f"{step.reason}\n"
-                f"Command shortcut: **`{step.command}`**"
+                "Everything is buttons — `/game` is the only command there is."
             ),
             inline=False,
         )

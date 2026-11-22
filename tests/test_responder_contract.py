@@ -11,6 +11,8 @@ CONVERTED_COMMANDS = sorted(SAFE_HUB_COMMANDS)
 
 
 def _command_callbacks():
+    from ai import AI
+    from automation import Automation
     from crime import Crime
     from economy import Economy
     from farming import Farming
@@ -19,11 +21,15 @@ def _command_callbacks():
     from onboarding import Onboarding
     from profile_signatures import ProfileSignatures
     from progression import Progression
+    from sesh import Sesh
+    from setup import Setup
     from social import Social
     from world_modes import WorldModes
 
     result = {}
     for cls in (
+        AI,
+        Automation,
         Crime,
         Economy,
         Farming,
@@ -32,6 +38,8 @@ def _command_callbacks():
         Onboarding,
         ProfileSignatures,
         Progression,
+        Sesh,
+        Setup,
         Social,
         WorldModes,
     ):

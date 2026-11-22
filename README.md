@@ -9,10 +9,10 @@ An endless idle growing game that lives entirely inside Discord — there is no 
 
 ## How it plays
 
-1. **`/start`** — meet the game in about a minute.
+1. **`/game`** — the only command there is. It opens the panel, and the panel is the whole game: every action is a button.
 2. **`/game`** — your home panel. Plant, harvest, sell, cook, gamble, and manage your crew from buttons.
 3. **Grow** — 15 strains from 5-minute Schwag to the 15-hour Durban Poison. Plants mature on real timestamps, so your crop is ready when you come back — and the game tells you what finished while you were gone.
-4. **Sell smart** — every strain has its own street price that drifts, surges, and crashes every 15 minutes (`/market`). Sell into a surge; plant what's climbing.
+4. **Sell smart** — every strain has its own street price that drifts, surges, and crashes every 15 minutes (the panel's Market page). Sell into a surge; plant what's climbing.
 5. **Level up** — XP, daily quests, a daily reward with streaks, and 38 achievements across ladders that climb into the years (Prestige 50, $1B earned, Level 200). At level 50, **prestige**: reset for a permanent +5% per prestige level on sales and lab payouts — uncapped, stacking forever.
 6. **Go hands-free** — the Grow Crew (level 25) harvests, replants, and collects the lab for you.
 7. **Get rich or get robbed** — dirty cash from crime needs laundering, rivals can steal from you, and the casino is always open.
@@ -35,7 +35,7 @@ An endless idle growing game that lives entirely inside Discord — there is no 
 
 **Zero setup required.** A new server starts in **Solo Grow** mode: every player gets a private save and the full game works immediately — no configuration, no shared economy to moderate.
 
-When you're ready, run **`/setup`** to pick a game channel and an announcement channel, and choose a world mode:
+When you're ready, open **`/game` → Settings → Server Setup** to pick a game channel and an announcement channel, and choose a world mode:
 
 | Mode | What it means |
 | --- | --- |
@@ -44,7 +44,7 @@ When you're ready, run **`/setup`** to pick a game channel and an announcement c
 | 🌍 **Open World** | Your players join the cross-server shared economy. |
 | 🔀 **Player Choice** | Each player picks Solo or Open for themselves (7-day cooldown to switch). |
 
-The bot needs only four channel permissions: **View Channel, Send Messages, Embed Links, Read Message History**. `/setup` includes a permission health check that tells you if anything is missing.
+The bot needs only four channel permissions: **View Channel, Send Messages, Embed Links, Read Message History**. Server Setup includes a permission health check that tells you if anything is missing.
 
 Existing servers from before world modes keep their shared Server World automatically — nobody's save moves or resets.
 
@@ -54,7 +54,7 @@ Posting about the game somewhere? Here's a ready-made blurb:
 
 > 🌿 **Stoney Baloney — Idle Grow Op** 🌿
 > A full idle growing game inside Discord. Plant 15 strains, harvest in real time, cook concentrates, and sell into a live market where prices surge and crash every 15 minutes. Run a crew, hold your turf, rob your rivals, launder the cash, and prestige at level 50 — all from one button panel, no command spam.
-> Works solo with zero setup, or flip your server to a shared world and compete. Start with `/start`, play with `/game`.
+> Works solo with zero setup, or flip your server to a shared world and compete. One command — `/game` — and buttons for everything else.
 
 ## Under the hood
 

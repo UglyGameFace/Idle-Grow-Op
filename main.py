@@ -48,16 +48,27 @@ GAME_EXTENSIONS = (
 
 COMMAND_SYNC_ATTEMPTS = 3
 COMMAND_SYNC_RETRY_SECONDS = 5
-REQUIRED_PUBLIC_COMMANDS = frozenset(
-    {
-        "setup",
-        "start",
-        "help",
-        "game",
-        "notifications",
-        "world-mode",
-    }
-)
+# The game is button-only: /game is the single public slash command and
+# it opens the panel where everything lives. Every other command stays
+# registered in the framework (the panel dispatches the same callbacks
+# internally) but is pruned from the application-command tree before
+# sync, so it never appears in Discord's command picker.
+PUBLIC_COMMANDS = frozenset({"game"})
+REQUIRED_PUBLIC_COMMANDS = PUBLIC_COMMANDS
+
+
+def prune_to_public_commands(tree: app_commands.CommandTree) -> list[str]:
+    """Remove every application command except the public entry points.
+
+    Returns the names removed. Runs after all extensions load and before
+    the startup sync publishes the tree.
+    """
+    removed = []
+    for command in list(tree.get_commands()):
+        if command.name not in PUBLIC_COMMANDS:
+            tree.remove_command(command.name)
+            removed.append(command.name)
+    return removed
 STALE_PUBLIC_COMMANDS = frozenset({"sesh_setup"})
 
 
@@ -152,6 +163,19 @@ class IdleGrowBot(commands.Bot):
             )
         else:
             self.command_sync_succeeded = True
+
+    async def on_message(self, message: discord.Message) -> None:
+        """Typed prefix commands are owner-only maintenance tools now.
+
+        Players play entirely from the /game panel, so a player typing
+        !sell or !harvest gets silence instead of a second, hidden way
+        to play. The owner's admin commands (!sync, !snapshot, ...) keep
+        working because they were always owner-gated.
+        """
+        if message.author.bot:
+            return
+        if await self.is_owner(message.author):
+            await self.process_commands(message)
 
     async def setup_hook(self) -> None:
         """Start command publication without blocking the Discord gateway connection."""
@@ -363,6 +387,12 @@ async def main() -> None:
     try:
         async with bot:
             await load_extensions()
+            removed = prune_to_public_commands(bot.tree)
+            logger.info(
+                "Pruned %s application commands from the public tree; "
+                "only /game is public now",
+                len(removed),
+            )
             await bot.start(TOKEN)
     finally:
         await database.close()

@@ -234,7 +234,10 @@ def test_world_mode_command_through_hub_handles_non_choice_none_view(monkeypatch
     asyncio.run(scenario())
 
 def test_hub_allowlist_excludes_privileged_or_destructive_admin_surfaces():
-    assert "setup" not in SAFE_HUB_COMMANDS
+    # "setup" is deliberately NOT in this list: its callback self-gates on
+    # Manage Server before doing anything, so routing it through the
+    # panel grants nobody new power. The owner-admin surfaces below have
+    # no such internal gate and must never be panel-routed.
     assert "sync" not in SAFE_HUB_COMMANDS
     assert "wipeuser" not in SAFE_HUB_COMMANDS
     assert "setmoney" not in SAFE_HUB_COMMANDS
@@ -801,7 +804,7 @@ def test_unavailable_hub_actions_respect_initial_or_acknowledged_response():
         for acknowledged in (False, True):
             for name, expected in (
                 ("plant", "⚠️ /plant is temporarily unavailable."),
-                ("setup", "❌ That action is not available from the game panel."),
+                ("wipeuser", "❌ That action is not available from the game panel."),
             ):
                 response = Response(acknowledged=acknowledged)
                 followup = SimpleNamespace(send=AsyncMock())
@@ -878,7 +881,7 @@ def test_home_page_recommends_real_next_move_without_requiring_command_memory(mo
 
     assert "Recommended Next Move" in embed.fields[0].name
     assert "Play from this panel" in embed.fields[-1].name
-    assert "memorize" in embed.fields[-1].value
+    assert "only command" in embed.fields[-1].value
 
 
 

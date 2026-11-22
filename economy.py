@@ -920,6 +920,7 @@ class Economy(commands.Cog):
 
     @commands.hybrid_command(name="sellconc")
     async def sellconc(self, ctx, amount: str = "all", *, type_name: str = None):
+        ctx = GameResponder.from_context(ctx)
         scope, user = await self._profile(ctx)
         if await jail_guard(ctx, user, "sell"):
             return

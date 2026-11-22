@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 
+from responder import GameResponder
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -524,6 +525,7 @@ class Setup(commands.Cog):
     @commands.guild_only()
     @app_commands.default_permissions(manage_guild=True)
     async def setup_command(self, ctx: commands.Context) -> None:
+        ctx = GameResponder.from_context(ctx)
         if not isinstance(ctx.author, discord.Member) or not _can_manage_guild(ctx.author):
             await ctx.send(
                 "❌ You need **Manage Server** to configure Idle Grow.", ephemeral=True
