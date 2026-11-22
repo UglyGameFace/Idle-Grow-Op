@@ -4,6 +4,7 @@ import time
 
 import discord
 from discord.ext import commands
+from panel_actions import CooldownSpec, panel_action
 from responder import GameResponder
 
 from crime_integrity import (
@@ -183,6 +184,7 @@ class Crime(commands.Cog):
         }
 
     @commands.hybrid_command(name="heist", aliases=["heists"])
+    @panel_action("heist", cog="Crime")
     async def heist(self, ctx, mode: str = "solo", arg: str = None):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -527,6 +529,7 @@ class Crime(commands.Cog):
             ))
 
     @commands.hybrid_command(name="steal", aliases=["rob"])
+    @panel_action("steal", cog="Crime", cooldown=CooldownSpec(1, 300))
     @commands.cooldown(1, 300, commands.BucketType.user)
     async def steal(self, ctx, target: discord.Member):
         ctx = GameResponder.from_context(ctx)
@@ -597,6 +600,7 @@ class Crime(commands.Cog):
             )
 
     @commands.hybrid_command(name="launder")
+    @panel_action("launder", cog="Crime", cooldown=CooldownSpec(1, 30))
     @commands.cooldown(1, 30, commands.BucketType.user)
     async def launder(self, ctx, amount: str = "all"):
         ctx = GameResponder.from_context(ctx)
@@ -645,6 +649,7 @@ class Crime(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="heat")
+    @panel_action("heat", cog="Crime")
     async def heat(self, ctx):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -664,6 +669,7 @@ class Crime(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="heiststats", aliases=["hst"])
+    @panel_action("heiststats", cog="Crime")
     async def heiststats(self, ctx, member: discord.Member = None):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -679,6 +685,7 @@ class Crime(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="topheists", aliases=["lbheists"])
+    @panel_action("topheists", cog="Crime")
     async def topheists(self, ctx):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
