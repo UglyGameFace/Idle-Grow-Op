@@ -245,3 +245,19 @@ def test_economy_is_converted_including_the_auction_group():
             "auction list",
         ],
     )
+
+
+def test_crime_is_converted_with_matching_cooldown_specs():
+    from crime import Crime
+
+    names = ["heist", "steal", "launder", "heat", "heiststats", "topheists"]
+    _assert_converted(Crime, "Crime", names)
+    # The registry cooldown must carry the framework bucket's exact
+    # numbers — the guard replaces the decorator, never re-tunes it.
+    for name in ("steal", "launder"):
+        buckets = vars(Crime)[name]._buckets
+        spec = panel_actions.PANEL_ACTIONS[name].cooldown
+        assert spec is not None
+        assert spec.rate == buckets._cooldown.rate
+        assert spec.per == buckets._cooldown.per
+        assert spec.bucket == panel_actions.BUCKET_USER
