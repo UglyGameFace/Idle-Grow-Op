@@ -122,7 +122,7 @@ class Lab(commands.Cog):
                 )
             embed.set_footer(
                 text="Concentrate value follows the flower you feed it — top-shelf flower makes top-shelf product. "
-                "Use /game → Lab to choose a concentrate and amount, or /process as a shortcut."
+                "Use /idle → Lab to choose a concentrate and amount."
             )
             return await ctx.send(embed=embed)
 
@@ -193,7 +193,7 @@ class Lab(commands.Cog):
             value=f"${batch_input_value(reservation):,.0f}/g flower",
             inline=True,
         )
-        embed.set_footer(text="Collect from /game → Lab when ready, or use /collect.")
+        embed.set_footer(text="Collect from /idle → Lab when ready.")
         await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="collect", aliases=["collectlab"])
@@ -261,7 +261,7 @@ class Lab(commands.Cog):
         if not concentrates and not queue:
             if target == ctx.author:
                 return await ctx.send(
-                "🧪 **No concentrates yet!** Open **`/game` → Lab** to start a batch."
+                "🧪 **No concentrates yet!** Open **`/idle` → Lab** to start a batch."
             )
             return await ctx.send(f"🧪 **{target.display_name}** has no concentrates.")
 

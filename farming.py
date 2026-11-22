@@ -41,7 +41,7 @@ class Farming(commands.Cog):
 
         if not strain_name:
             return await ctx.send(
-                "🌱 Open **`/game` → Grow** to choose an owned seed and plant it, "
+                "🌱 Open **`/idle` → Grow** to choose an owned seed and plant it, "
                 "or use the shortcut `/plant strain_name:<strain> count:<number>`."
             )
 
@@ -72,7 +72,7 @@ class Farming(commands.Cog):
                 if owned < 1:
                     plant_error = (
                         f"❌ You don't have any **{clean_name.title()} Seeds**!\n"
-                        "Open **`/game` → Grow → Seed Shop** to buy one without typing item names."
+                        "Open **`/idle` → Grow → Seed Shop** to buy one without typing item names."
                     )
                 else:
                     max_pots = effective_pot_capacity(user, scope)
@@ -228,7 +228,7 @@ class Farming(commands.Cog):
         if not plants:
             embed = discord.Embed(
                 title="🌱 Your Garden",
-                description="Empty. Open **`/game` → Grow** to buy, choose, and plant a seed.",
+                description="Empty. Open **`/idle` → Grow** to buy, choose, and plant a seed.",
                 color=0x2F3136,
             )
             return await ctx.send(embed=embed)

@@ -511,13 +511,13 @@ class Setup(commands.Cog):
         embed.add_field(
             name="Player Launch",
             value=(
-                "Share **`/game`** as the normal player entry point. `/start` remains "
-                "the guided first-run path. Neither command changes server settings."
+                "Share **`/idle`** as the normal player entry point — it is the only "
+                "command there is, and the panel is the whole game."
             ),
             inline=False,
         )
         embed.set_footer(
-            text="This private panel expires after 5 minutes. Run /setup anytime to reopen it."
+            text="This private panel expires after 5 minutes. Reopen it anytime from /idle → Settings → Server Setup."
         )
         return embed
 

@@ -52,12 +52,12 @@ def test_help_is_compact_and_labels_mode_dependent_systems():
     assert "Modes and multiplayer" in ONBOARDING
     assert "Social / Settings" in ONBOARDING
     assert "`/setup`" in ONBOARDING
-    assert "`/game`" in ONBOARDING
+    assert "`/idle`" in ONBOARDING
 
 
 def test_high_traffic_starter_messages_use_real_slash_guidance():
     assert "Try `/help` for usage." in MAIN
-    assert 'name="/game • Growing 🌿"' in MAIN
+    assert 'name="/idle • Growing 🌿"' in MAIN
     assert "`!plant" not in FARMING
     assert "`!shop" not in FARMING
     assert "`!strains" not in FARMING
@@ -67,11 +67,13 @@ def test_high_traffic_starter_messages_use_real_slash_guidance():
     assert "Use !collect" not in LAB
     assert "Use `!process`" not in LAB
     assert "`!q`" not in QUICK
-    assert '"/game • Build your empire"' in TASKS
+    assert '"/idle • Build your empire"' in TASKS
 
 
 def test_existing_setup_points_managers_to_the_new_player_launch_commands():
     assert 'name="Player Launch"' in SETUP
-    assert "`/game`" in SETUP
-    assert "`/start`" in SETUP
+    assert "`/idle`" in SETUP
+    # /start is no longer a public command; the setup panel points
+    # managers at /idle alone, and the panel is the whole game.
+    assert "the panel is the whole game" in SETUP
     assert 'name="Coming next"' not in SETUP

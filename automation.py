@@ -193,7 +193,7 @@ class Automation(commands.Cog):
                 if not owned:
                     message = (
                         "❌ You don't own a **Grow Crew** yet. Buy one in the shop "
-                        "(`/game` → Market) and your crew will harvest, replant, "
+                        "(`/idle` → Market) and your crew will harvest, replant, "
                         "and collect lab batches while you're away."
                     )
                 else:

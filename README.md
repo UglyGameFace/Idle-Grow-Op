@@ -1,6 +1,6 @@
 # 🌿 Stoney Baloney — Idle Grow Op
 
-An endless idle growing game that lives entirely inside Discord — there is no finish line: levels and prestige stack forever, and every milestone ladder always has a next rung. Plant seeds, watch them grow in real time while you're away, harvest, process concentrates in the lab, and sell into a live market where every strain's price moves on its own. No typing commands in the dark — the whole game runs from one button-driven panel: `/game`.
+An endless idle growing game that lives entirely inside Discord — there is no finish line: levels and prestige stack forever, and every milestone ladder always has a next rung. Plant seeds, watch them grow in real time while you're away, harvest, process concentrates in the lab, and sell into a live market where every strain's price moves on its own. No typing commands in the dark — the whole game runs from one button-driven panel: `/idle`.
 
 **[➕ Add Stoney Baloney to your server](INVITE_LINK_HERE)**
 <!-- Server owners: replace INVITE_LINK_HERE with your bot's invite URL
@@ -9,8 +9,8 @@ An endless idle growing game that lives entirely inside Discord — there is no 
 
 ## How it plays
 
-1. **`/game`** — the only command there is. It opens the panel, and the panel is the whole game: every action is a button.
-2. **`/game`** — your home panel. Plant, harvest, sell, cook, gamble, and manage your crew from buttons.
+1. **`/idle`** — the only command there is. It opens the panel, and the panel is the whole game: every action is a button.
+2. **`/idle`** — your home panel. Plant, harvest, sell, cook, gamble, and manage your crew from buttons.
 3. **Grow** — 15 strains from 5-minute Schwag to the 15-hour Durban Poison. Plants mature on real timestamps, so your crop is ready when you come back — and the game tells you what finished while you were gone.
 4. **Sell smart** — every strain has its own street price that drifts, surges, and crashes every 15 minutes (the panel's Market page). Sell into a surge; plant what's climbing.
 5. **Level up** — XP, daily quests, a daily reward with streaks, and 38 achievements across ladders that climb into the years (Prestige 50, $1B earned, Level 200). At level 50, **prestige**: reset for a permanent +5% per prestige level on sales and lab payouts — uncapped, stacking forever.
@@ -35,7 +35,7 @@ An endless idle growing game that lives entirely inside Discord — there is no 
 
 **Zero setup required.** A new server starts in **Solo Grow** mode: every player gets a private save and the full game works immediately — no configuration, no shared economy to moderate.
 
-When you're ready, open **`/game` → Settings → Server Setup** to pick a game channel and an announcement channel, and choose a world mode:
+When you're ready, open **`/idle` → Settings → Server Setup** to pick a game channel and an announcement channel, and choose a world mode:
 
 | Mode | What it means |
 | --- | --- |
@@ -54,7 +54,7 @@ Posting about the game somewhere? Here's a ready-made blurb:
 
 > 🌿 **Stoney Baloney — Idle Grow Op** 🌿
 > A full idle growing game inside Discord. Plant 15 strains, harvest in real time, cook concentrates, and sell into a live market where prices surge and crash every 15 minutes. Run a crew, hold your turf, rob your rivals, launder the cash, and prestige at level 50 — all from one button panel, no command spam.
-> Works solo with zero setup, or flip your server to a shared world and compete. One command — `/game` — and buttons for everything else.
+> Works solo with zero setup, or flip your server to a shared world and compete. One command — `/idle` — and buttons for everything else.
 
 ## Under the hood
 

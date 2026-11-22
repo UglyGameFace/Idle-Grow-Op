@@ -128,7 +128,7 @@ class Social(commands.Cog):
         except WorldModeDenied as exc:
             return await ctx.send(str(exc))
         await ctx.send(
-            "👥 Open **`/game` → Social** to create, join, inspect, fund, leave, "
+            "👥 Open **`/idle` → Social** to create, join, inspect, fund, leave, "
             "or fight with your crew from buttons and private forms.\n"
             "Slash subcommands remain available as optional shortcuts."
         )

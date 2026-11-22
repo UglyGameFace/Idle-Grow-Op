@@ -48,12 +48,12 @@ GAME_EXTENSIONS = (
 
 COMMAND_SYNC_ATTEMPTS = 3
 COMMAND_SYNC_RETRY_SECONDS = 5
-# The game is button-only: /game is the single public slash command and
+# The game is button-only: /idle is the single public slash command and
 # it opens the panel where everything lives. Every other command stays
 # registered in the framework (the panel dispatches the same callbacks
 # internally) but is pruned from the application-command tree before
 # sync, so it never appears in Discord's command picker.
-PUBLIC_COMMANDS = frozenset({"game"})
+PUBLIC_COMMANDS = frozenset({"idle"})
 REQUIRED_PUBLIC_COMMANDS = PUBLIC_COMMANDS
 
 
@@ -75,7 +75,7 @@ STALE_PUBLIC_COMMANDS = frozenset({"sesh_setup"})
 async def sync_global_commands(
     tree: app_commands.CommandTree,
 ) -> list[app_commands.AppCommand]:
-    """Publish the public command tree: /game only, by construction.
+    """Publish the public command tree: /idle only, by construction.
 
     Pruning happens HERE, at the single choke point every publication
     flows through, so no path — startup, an extension reload that
@@ -86,7 +86,7 @@ async def sync_global_commands(
     if removed:
         logger.info(
             "Pruned %s application commands from the public tree; "
-            "only /game is public now",
+            "only /idle is public now",
             len(removed),
         )
     local_commands = list(tree.get_commands())
@@ -164,7 +164,7 @@ class IdleGrowBot(commands.Bot):
         self.command_sync_succeeded: bool | None = None
 
     async def sync_public_commands(self) -> list[app_commands.AppCommand]:
-        """Publish the public tree (/game only) through the choke point."""
+        """Publish the public tree (/idle only) through the choke point."""
         return await sync_global_commands(self.tree)
 
     async def _sync_commands_background(self) -> None:
@@ -184,7 +184,7 @@ class IdleGrowBot(commands.Bot):
     async def on_message(self, message: discord.Message) -> None:
         """Typed prefix commands are owner-only maintenance tools now.
 
-        Players play entirely from the /game panel, so a player typing
+        Players play entirely from the /idle panel, so a player typing
         !sell or !harvest gets silence instead of a second, hidden way
         to play. The owner's admin commands (!sync, !snapshot, ...) keep
         working because they were always owner-gated.
@@ -378,7 +378,7 @@ async def on_ready():
         ),
     )
     logger.info("=" * 40)
-    await bot.change_presence(activity=discord.Game(name="/game • Growing 🌿"))
+    await bot.change_presence(activity=discord.Game(name="/idle • Growing 🌿"))
 
 
 async def load_extensions() -> None:
