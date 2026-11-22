@@ -96,7 +96,7 @@ def test_buyout_load_failure_does_not_partially_mutate_bidder_or_auction():
         before_auction = dict(db.world["auctions"]["1001"])
 
         with pytest.raises(RuntimeError, match="simulated profile load failure"):
-            await Economy.bid.callback(cog, ctx, auction_id="1001", amount=500)
+            await Economy.bid(cog, ctx, auction_id="1001", amount=500)
 
         assert db.profiles[42] == before_bidder
         assert db.world["auctions"]["1001"] == before_auction
@@ -118,7 +118,7 @@ def test_buyout_transfers_escrowed_value_and_item_exactly_once():
 
         cog._profile = resolved_profile
 
-        await Economy.bid.callback(cog, ctx, auction_id="1001", amount=500)
+        await Economy.bid(cog, ctx, auction_id="1001", amount=500)
 
         assert db.profiles[42]["grams"] == 500
         assert db.profiles[42]["items"]["pager"] == 1
@@ -143,7 +143,7 @@ def test_first_bid_can_match_starting_price_but_repeat_bid_must_increase():
 
         cog._profile = resolved_profile
 
-        await Economy.bid.callback(cog, ctx, auction_id="1001", amount=100)
+        await Economy.bid(cog, ctx, auction_id="1001", amount=100)
 
         auction = db.world["auctions"]["1001"]
         assert db.profiles[42]["grams"] == 900
@@ -151,7 +151,7 @@ def test_first_bid_can_match_starting_price_but_repeat_bid_must_increase():
         assert auction["current_bid"] == 100
 
         before_balance = db.profiles[42]["grams"]
-        await Economy.bid.callback(cog, ctx, auction_id="1001", amount=100)
+        await Economy.bid(cog, ctx, auction_id="1001", amount=100)
 
         assert db.profiles[42]["grams"] == before_balance
         assert "higher than the current bid" in ctx.sent[-1][0][0]

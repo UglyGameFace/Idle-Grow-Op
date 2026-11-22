@@ -30,7 +30,6 @@ class Farming(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @commands.hybrid_command(name="plant", aliases=["p", "grow"])
     @panel_action("plant", cog="Farming")
     async def plant(self, ctx, count: int = 1, *, strain_name: str = ""):
         """Plant one or more seeds of one selected strain."""
@@ -141,7 +140,6 @@ class Farming(commands.Cog):
             )
         await ctx.send("\n".join(lines))
 
-    @commands.hybrid_command(name="harvest", aliases=["h"])
     @panel_action("harvest", cog="Farming")
     async def harvest(self, ctx):
         """Harvest ready plants into this server's flower stash."""
@@ -219,7 +217,6 @@ class Farming(commands.Cog):
         embed.set_footer(text=f"Remaining Plants: {len(outcome['remaining_plants'])}")
         await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="status", aliases=["quickcheck", "check", "garden"])
     @panel_action("status", cog="Farming")
     async def status(self, ctx):
         """Check plant progress for the current server."""
@@ -270,7 +267,6 @@ class Farming(commands.Cog):
             )
         await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="strains", aliases=["seeds"])
     @panel_action("strains", cog="Farming")
     async def strains(self, ctx):
         """List available strains."""

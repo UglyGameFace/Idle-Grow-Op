@@ -65,7 +65,6 @@ def test_sesh_handles_host_departure_and_room_switching():
     assert "member_present" in source
     assert "manage_channels" in source
     assert "_switch_session_voice_channel" in source
-    assert 'name="seshmove"' in source
     assert "Private room created and set active" in source
 
 
@@ -98,7 +97,7 @@ def test_sesh_configuration_stays_guild_scoped_while_rewards_use_active_saves():
 
 def test_sesh_preserves_all_three_enterprise_session_types():
     source = _source()
-    assert 'name="sesh"' in source
-    assert 'name="movie"' in source
-    assert 'name="karaoke"' in source
-    assert "seshconfig" in source
+    assert '@panel_action("sesh", cog="Sesh")' in source
+    assert '@panel_action("movie", cog="Sesh")' in source
+    assert '@panel_action("karaoke", cog="Sesh")' in source
+    assert "SESH_CONFIG_KEY" in source

@@ -37,7 +37,6 @@ GAME_EXTENSIONS = (
     "notification_preferences",
     "onboarding",
     "progression",
-    "quick",
     "profile_signatures",
     "sesh",
     "setup",

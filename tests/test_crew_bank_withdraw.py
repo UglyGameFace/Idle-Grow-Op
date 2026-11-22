@@ -73,7 +73,7 @@ def _withdraw(database, user_id, amount):
     async def scenario():
         cog = Social(SimpleNamespace(db=database))
         ctx = ContextStub(user_id)
-        await Social.crew_withdraw.callback(cog, ctx, amount)
+        await Social.crew_withdraw(cog, ctx, amount)
         return ctx
 
     return asyncio.run(scenario())

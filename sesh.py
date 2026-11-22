@@ -13,7 +13,6 @@ import aiohttp
 import discord
 from discord.ext import commands
 from panel_actions import panel_action
-from responder import GameResponder
 
 from persistence_context import GuildContextRequired, require_guild_id
 from progression_core import credit_xp
@@ -1109,10 +1108,6 @@ class Sesh(commands.Cog):
             name=f"sesh-{guild_id}-{voice.id}",
         )
 
-    @commands.hybrid_command(
-        name="sesh",
-        aliases=["cheers", "smoke", "blaze"],
-    )
     @panel_action("sesh", cog="Sesh")
     async def sesh(
         self,
@@ -1120,10 +1115,8 @@ class Sesh(commands.Cog):
         *,
         note: str | None = None,
     ) -> None:
-        ctx = GameResponder.from_context(ctx)
         await self._start_session(ctx, "SESH", note)
 
-    @commands.hybrid_command(name="movie")
     @panel_action("movie", cog="Sesh")
     async def movie(
         self,
@@ -1131,10 +1124,8 @@ class Sesh(commands.Cog):
         *,
         note: str | None = None,
     ) -> None:
-        ctx = GameResponder.from_context(ctx)
         await self._start_session(ctx, "MOVIE", note)
 
-    @commands.hybrid_command(name="karaoke")
     @panel_action("karaoke", cog="Sesh")
     async def karaoke(
         self,
@@ -1142,84 +1133,7 @@ class Sesh(commands.Cog):
         *,
         note: str | None = None,
     ) -> None:
-        ctx = GameResponder.from_context(ctx)
         await self._start_session(ctx, "KARAOKE", note)
-
-    @commands.hybrid_command(
-        name="seshmove",
-        aliases=["movesesh", "switchsesh"],
-    )
-    @commands.has_permissions(manage_channels=True)
-    async def seshmove(
-        self,
-        ctx: commands.Context,
-        voice_channel: discord.VoiceChannel,
-    ) -> None:
-        _, config = await self._guild_config(ctx.guild.id)
-        allowed_ids = {
-            int(value)
-            for value in config.get(VOICE_CHANNELS_KEY, [])
-            if str(value).isdigit()
-        }
-        if not (
-            config.get(ALLOW_ALL_VOICE_ROOMS_KEY, False)
-            or voice_channel.id in allowed_ids
-        ):
-            await ctx.send(
-                "❌ That destination is not an allowed Sesh voice room."
-            )
-            return
-
-        current = getattr(getattr(ctx.author, "voice", None), "channel", None)
-        if not current:
-            await ctx.send("❌ Join the current Sesh room first.")
-            return
-
-        new = await self._switch_session_voice_channel(
-            self._session_key(ctx.guild.id, current.id),
-            voice_channel,
-        )
-        await ctx.send(
-            f"✅ Sesh moved to {voice_channel.mention}."
-            if new
-            else "❌ Destination unavailable or already active."
-        )
-
-    @commands.hybrid_group(
-        name="seshconfig",
-        aliases=["seshcfg"],
-        invoke_without_command=True,
-    )
-    @commands.has_permissions(manage_guild=True)
-    async def seshconfig(self, ctx: commands.Context) -> None:
-        _, config = await self._guild_config(ctx.guild.id)
-        await ctx.send(
-            "Use Server Setup (`/idle` → Settings) for the Discord-native Sesh controls.\n"
-            f"Enabled: **{bool(config.get(SESH_ENABLED_KEY, False))}** | "
-            f"All VCs: **{bool(config.get(ALLOW_ALL_VOICE_ROOMS_KEY, False))}** | "
-            f"Selected VCs: **{len(config.get(VOICE_CHANNELS_KEY, []))}** | "
-            f"Ping role: **{'configured' if config.get(PING_ROLE_ID_KEY) else 'none'}** | "
-            f"Private category: **{'configured' if config.get(PRIVATE_CATEGORY_ID_KEY) else 'none'}**"
-        )
-
-    @seshconfig.command(name="disable")
-    @commands.has_permissions(manage_guild=True)
-    async def seshconfig_disable(self, ctx: commands.Context) -> None:
-        async with self.bot.db.scope_lock(ctx.guild.id):
-            world = await self.bot.db.get_world(ctx.guild.id)
-            config = world.setdefault(SESH_CONFIG_KEY, {})
-            if not isinstance(config, dict):
-                config = {}
-                world[SESH_CONFIG_KEY] = config
-            config[SESH_ENABLED_KEY] = False
-            self.bot.db.mark_world_dirty(ctx.guild.id)
-        ended = await self.end_guild_sessions(
-            ctx.guild.id,
-            reason="feature_disabled",
-        )
-        await ctx.send(
-            f"✅ Optional Sesh disabled. Cleaned up **{ended}** active session(s)."
-        )
 
 
 async def setup(bot: commands.Bot) -> None:

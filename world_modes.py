@@ -7,7 +7,6 @@ from typing import Any
 import discord
 from discord.ext import commands
 from panel_actions import panel_action
-from responder import GameResponder
 
 from persistence_context import GuildContextRequired, require_guild_id
 from world_mode_contracts import (
@@ -678,15 +677,8 @@ class WorldModes(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
 
-    @commands.hybrid_command(
-        name="world-mode",
-        aliases=["worldmode", "playmode"],
-        description="View or choose your Idle Grow world",
-    )
-    @commands.guild_only()
     @panel_action("world-mode", cog="WorldModes", guild_only=True)
     async def world_mode(self, ctx: commands.Context) -> None:
-        ctx = GameResponder.from_context(ctx)
         try:
             guild_id = require_guild_id(ctx)
         except GuildContextRequired as exc:

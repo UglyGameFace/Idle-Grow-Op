@@ -119,9 +119,13 @@ def test_responder_defer_reflects_the_wrapped_invocation():
 
 
 def test_responder_reset_cooldown_uses_command_buckets():
-    from crime import Crime
+    class ProbeCog(commands.Cog):
+        @commands.hybrid_command(name="probe-steal")
+        @commands.cooldown(1, 300, commands.BucketType.user)
+        async def probe_steal(self, ctx):
+            pass
 
-    steal = Crime.steal
+    steal = ProbeCog.probe_steal
     interaction = _interaction()
     responder = GameResponder(SimpleNamespace(), interaction, steal)
     # Preparing cooldowns against the responder must work exactly like it

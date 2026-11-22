@@ -76,7 +76,7 @@ def test_crew_member_can_leave_without_destroying_bank():
         ctx = ContextStub()
         cog = Social(SimpleNamespace(db=db))
 
-        await Social.crew_leave.callback(cog, ctx)
+        await Social.crew_leave(cog, ctx)
 
         crew = db.world["crews"]["12345"]
         assert db.profiles[(123, 42)]["crew_id"] is None
@@ -106,7 +106,7 @@ def test_crew_owner_leave_transfers_ownership_to_remaining_member():
         ctx = ContextStub()
         cog = Social(SimpleNamespace(db=db))
 
-        await Social.crew_leave.callback(cog, ctx)
+        await Social.crew_leave(cog, ctx)
 
         crew = db.world["crews"]["12345"]
         assert db.profiles[(123, 42)]["crew_id"] is None
@@ -141,7 +141,7 @@ def test_last_crew_member_disbands_refunds_bank_and_clears_district():
         ctx = ContextStub()
         cog = Social(SimpleNamespace(db=db))
 
-        await Social.crew_leave.callback(cog, ctx)
+        await Social.crew_leave(cog, ctx)
 
         profile = db.profiles[(123, 42)]
         assert profile["crew_id"] is None
@@ -165,7 +165,7 @@ def test_stale_crew_membership_self_repairs_without_touching_world():
         ctx = ContextStub()
         cog = Social(SimpleNamespace(db=db))
 
-        await Social.crew_leave.callback(cog, ctx)
+        await Social.crew_leave(cog, ctx)
 
         assert db.profiles[(123, 42)]["crew_id"] is None
         assert db.dirty_profiles == {(123, 42)}

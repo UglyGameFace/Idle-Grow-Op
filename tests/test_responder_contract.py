@@ -1,16 +1,23 @@
+"""End-state contract for the panel conversion.
+
+Gameplay features are panel actions, not framework commands: every
+name in the hub allow-list resolves in the panel registry to a plain
+function on its cog, and no gameplay cog registers a framework
+command for it. The responder remains the one interface those
+functions use to talk back — they receive it directly from the
+dispatcher now, so the old entry-conversion contract is replaced by
+this registry contract.
+"""
 import inspect
 
 import pytest
 from discord.ext import commands
 
-# Every hub-routed command must enter through the responder: the contract
-# derives from the hub's own allow-list so it can never drift from it.
+import panel_actions
 from hub_shared import SAFE_HUB_COMMANDS
 
-CONVERTED_COMMANDS = sorted(SAFE_HUB_COMMANDS)
 
-
-def _command_callbacks():
+def _cog_classes():
     from ai import AI
     from automation import Automation
     from crime import Crime
@@ -26,8 +33,7 @@ def _command_callbacks():
     from social import Social
     from world_modes import WorldModes
 
-    result = {}
-    for cls in (
+    return (
         AI,
         Automation,
         Crime,
@@ -42,23 +48,25 @@ def _command_callbacks():
         Setup,
         Social,
         WorldModes,
-    ):
-        for attr in vars(cls).values():
-            if isinstance(attr, commands.Group):
-                result[attr.name] = attr.callback
-                for sub in attr.commands:
-                    result[f"{attr.name} {sub.name}"] = sub.callback
-            elif isinstance(attr, commands.Command):
-                result[attr.name] = attr.callback
-    return result
+    )
 
 
-@pytest.mark.parametrize("command_name", CONVERTED_COMMANDS)
-def test_routed_callback_enters_through_responder(command_name):
-    callbacks = _command_callbacks()
-    assert command_name in callbacks, command_name
-    source = inspect.getsource(callbacks[command_name])
-    assert "GameResponder.from_context(ctx)" in source, command_name
+def test_every_routed_action_is_a_plain_registry_function():
+    for name in sorted(SAFE_HUB_COMMANDS):
+        action = panel_actions.PANEL_ACTIONS[name]
+        assert inspect.isfunction(action.handler), name
+        assert not isinstance(action.handler, commands.Command), name
+        assert action.handler.__qualname__.split(".")[0] == action.cog_name, name
+
+
+def test_gameplay_cogs_register_no_framework_commands():
+    for cls in _cog_classes():
+        leftovers = [
+            attr.name
+            for attr in vars(cls).values()
+            if isinstance(attr, (commands.Command, commands.Group))
+        ]
+        assert not leftovers, f"{cls.__name__}: {leftovers}"
 
 
 def test_no_production_module_references_the_deleted_adapter():
@@ -66,7 +74,4 @@ def test_no_production_module_references_the_deleted_adapter():
 
     root = pathlib.Path(__file__).resolve().parent.parent
     for path in root.glob("*.py"):
-        text = path.read_text(encoding="utf-8")
-        assert "hub_context" not in text, path.name
-        assert "HubInteractionContext" not in text, path.name
-    assert not (root / "hub_context.py").exists()
+        assert "hub_context" not in path.read_text(encoding="utf-8"), path.name

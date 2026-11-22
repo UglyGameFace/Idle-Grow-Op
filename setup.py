@@ -4,9 +4,7 @@ from __future__ import annotations
 
 
 from panel_actions import panel_action
-from responder import GameResponder
 import discord
-from discord import app_commands
 from discord.ext import commands
 
 from ai import AI_CONFIG_KEY, AI_ENABLED_KEY
@@ -312,7 +310,6 @@ class Setup(commands.Cog):
         return embed
 
 
-
     async def update_signature_config(
         self,
         guild_id: int,
@@ -522,12 +519,8 @@ class Setup(commands.Cog):
         )
         return embed
 
-    @commands.hybrid_command(name="setup", description="Configure Idle Grow for this server")
-    @commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
     @panel_action("setup", cog="Setup", guild_only=True)
     async def setup_command(self, ctx: commands.Context) -> None:
-        ctx = GameResponder.from_context(ctx)
         if not isinstance(ctx.author, discord.Member) or not _can_manage_guild(ctx.author):
             await ctx.send(
                 "❌ You need **Manage Server** to configure Idle Grow.", ephemeral=True

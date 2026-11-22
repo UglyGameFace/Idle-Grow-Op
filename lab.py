@@ -10,10 +10,8 @@ from responder import GameResponder
 
 from economy_integrity import (
     batch_input_value,
-    concentrate_unit_value,
     flower_required_for_output,
     merge_concentrate_quality,
-    stock_input_value,
     require_positive_amount,
     reserve_flower,
     restore_flower,
@@ -22,7 +20,6 @@ from economy_integrity import (
 from persistence_context import require_guild_id
 from progression_core import add_progress, check_achievements, credit_xp, prestige_multiplier
 from world_modes import (
-    effective_market_multiplier,
     processing_queue_limit,
     resolve_game_scope,
 )
@@ -47,19 +44,6 @@ def _lab_format_time(seconds):
 def _lab_prestige_mult(user):
     return prestige_multiplier(user)
 
-
-def _lab_market_value(user, world, base_value, scope):
-    market_mult = effective_market_multiplier(world, scope)
-    prestige_mult = _lab_prestige_mult(user)
-    district_mult = 1.0
-    district = world.get("district", {})
-    if (
-        scope.multiplayer
-        and district.get("owner_crew_id") == user.get("crew_id")
-        and time.time() < float(district.get("expires_at", 0) or 0)
-    ):
-        district_mult = float(district.get("multiplier", 1.10))
-    return int(base_value * market_mult * prestige_mult * district_mult)
 
 
 
@@ -97,10 +81,8 @@ class Lab(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @commands.hybrid_command(name="process", aliases=["cook"])
     @panel_action("process", cog="Lab")
     async def process(self, ctx, concentrate_type: str = None, amount: str = "1"):
-        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
@@ -198,7 +180,6 @@ class Lab(commands.Cog):
         embed.set_footer(text="Collect from /idle → Lab when ready.")
         await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="collect", aliases=["collectlab"])
     @panel_action("collect", cog="Lab")
     async def collect(self, ctx):
         """Collect all completed queued concentrate batches exactly once."""
@@ -251,64 +232,7 @@ class Lab(commands.Cog):
         summary = "\n".join(f"• **{qty}g {name.title()}**" for name, qty in collected.items())
         await ctx.send(f"📦 **Lab collection complete:**\n{summary}")
 
-    @commands.hybrid_command(name="conc")
-    async def conc(self, ctx, user_target: discord.Member = None):
-        guild_id = require_guild_id(ctx)
-        target = user_target or ctx.author
-        scope = await resolve_game_scope(self.bot.db, guild_id, target.id)
-        player = await self.bot.db.get_profile(scope.scope_id, target.id)
-        world = await self.bot.db.get_world(scope.scope_id)
-        concentrates = player.get("concentrates", {})
-        queue = player.get("processing_queue", [])
 
-        if not concentrates and not queue:
-            if target == ctx.author:
-                return await ctx.send(
-                "🧪 **No concentrates yet!** Open **`/idle` → Lab** to start a batch."
-            )
-            return await ctx.send(f"🧪 **{target.display_name}** has no concentrates.")
-
-        embed = discord.Embed(title=f"🧪 {target.display_name}'s Concentrates", color=0x9B59B6)
-        embed.description = f"**Active save:** {scope.emoji} {scope.label}"
-        conc_lines = []
-        total_value = 0
-        for conc_type, raw_amount in concentrates.items():
-            amount = int(raw_amount)
-            if amount <= 0:
-                continue
-            conc_data = CONCENTRATE_TYPES.get(conc_type, {"value_mult": 3.0})
-            base_total = concentrate_unit_value(
-                conc_data.get("value_mult", 3.0),
-                input_value=stock_input_value(player, conc_type, conc_data),
-                conc_data=conc_data,
-            ) * amount
-            final_value = _lab_market_value(player, world, base_total, scope)
-            total_value += final_value
-            conc_lines.append(f"**{conc_type.title()}:** {amount}g (≈${final_value:,})")
-        if conc_lines:
-            embed.add_field(name="📦 **In Stock**", value="\n".join(conc_lines), inline=False)
-            embed.add_field(name="💰 **Total Value**", value=f"≈${total_value:,}", inline=True)
-
-        queue_lines = []
-        for item in queue[:5]:
-            time_left = float(item.get("finish_time", time.time())) - time.time()
-            if time_left > 0:
-                queue_lines.append(
-                    f"**{str(item.get('type', 'unknown')).title()}:** "
-                    f"{item.get('amount', 0)}g - {_lab_format_time(time_left)} left"
-                )
-            else:
-                queue_lines.append(
-                    f"**{str(item.get('type', 'unknown')).title()}:** "
-                    f"{item.get('amount', 0)}g - ✅ ready to collect"
-                )
-        if queue_lines:
-            embed.add_field(name="⚗️ **Processing**", value="\n".join(queue_lines), inline=False)
-        if len(queue) > 5:
-            embed.set_footer(text=f"+{len(queue) - 5} more in queue")
-        await ctx.send(embed=embed)
-
-    @commands.hybrid_command(name="lab")
     @panel_action("lab", cog="Lab")
     async def lab(self, ctx, conc_type: str = "shatter", amount: int = 10):
         """Play the manual extraction minigame with flower reserved up front."""

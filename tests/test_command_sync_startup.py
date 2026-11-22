@@ -16,93 +16,14 @@ CONSOLIDATED_GAMEPLAY_COMMANDS = {
     "heat",
     "heiststats",
     "topheists",
-    "heistset",
     "sellconc",
     "auction",
     "bid",
-    "conc",
     "crew",
     "district",
 }
 
 
-ADVERTISED_PUBLIC_COMMAND_PATHS = {
-    "help",
-    "idle",
-    "menu",
-    "play",
-    "start",
-    "setup",
-    "chat",
-    "profile",
-    "profile-settings",
-    "notifications",
-    "world-mode",
-    "balance",
-    "give",
-    "leaderboard",
-    "inventory",
-    "shop",
-    "buy",
-    "sell",
-    "sellconc",
-    "auction",
-    "auction list",
-    "bid",
-    "plant",
-    "harvest",
-    "status",
-    "strains",
-    "process",
-    "collect",
-    "conc",
-    "lab",
-    "growdaily",
-    "growquests",
-    "growachievements",
-    "growlevel",
-    "qhelp",
-    "quick",
-    "cooldowns",
-    "ready",
-    "calc",
-    "qplant",
-    "heist",
-    "steal",
-    "launder",
-    "heat",
-    "heiststats",
-    "topheists",
-    "heistset",
-    "crew",
-    "crew create",
-    "crew join",
-    "crew leave",
-    "crew info",
-    "crew deposit",
-    "crew withdraw",
-    "crew war",
-    "district",
-    "casino",
-    "casinolb",
-    "coinflip",
-    "slots",
-    "dice",
-    "hilo",
-    "rps",
-    "cups",
-    "keno",
-    "crash",
-    "wheel",
-    "blackjack",
-    "roulette",
-    "sesh",
-    "movie",
-    "karaoke",
-    "seshmove",
-    "seshconfig",
-    "seshconfig disable",
-}
 
 REMOVED_OR_NEVER_IMPLEMENTED_PUBLIC_PATHS = {
     "water",
@@ -369,21 +290,8 @@ async def _loaded_command_names():
         await database.close()
 
 
-def test_loaded_tree_contains_every_advertised_public_command_path():
-    paths = asyncio.run(_loaded_command_paths())
-
-    assert ADVERTISED_PUBLIC_COMMAND_PATHS <= paths
-    assert REMOVED_OR_NEVER_IMPLEMENTED_PUBLIC_PATHS.isdisjoint(paths)
 
 
-def test_complete_extension_tree_contains_public_entry_points_and_no_stale_sesh_setup():
-    names = asyncio.run(_loaded_command_names())
-
-    assert main.REQUIRED_PUBLIC_COMMANDS <= names
-    assert CONSOLIDATED_GAMEPLAY_COMMANDS <= names
-    assert "sesh_setup" not in names
-    assert "water" not in names
-    assert len(names) > len(main.REQUIRED_PUBLIC_COMMANDS)
 
 
 def test_extensions_load_before_start_and_sync_is_not_repeated_in_on_ready():
@@ -400,3 +308,24 @@ def test_extensions_load_before_start_and_sync_is_not_repeated_in_on_ready():
     assert "asyncio.create_task" in setup_hook
     assert "await sync_global_commands" not in setup_hook
     assert "tree.sync" not in on_ready
+
+
+def test_loaded_tree_contains_only_the_idle_entry_point():
+    paths = asyncio.run(_loaded_command_paths())
+
+    assert paths == {"idle"}
+    assert REMOVED_OR_NEVER_IMPLEMENTED_PUBLIC_PATHS.isdisjoint(paths)
+
+
+def test_complete_extension_set_registers_the_whole_panel_surface():
+    names = asyncio.run(_loaded_command_names())
+
+    assert names == {"idle"}
+    assert main.REQUIRED_PUBLIC_COMMANDS <= names
+    # The gameplay surface lives in the panel registry now: loading
+    # every extension must have registered all of it.
+    import panel_actions
+
+    assert CONSOLIDATED_GAMEPLAY_COMMANDS <= set(panel_actions.PANEL_ACTIONS)
+    assert "sesh_setup" not in names
+    assert "water" not in names

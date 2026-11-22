@@ -30,16 +30,15 @@ def test_world_modes_are_loaded_and_visible_in_setup():
 
 
 def test_solo_and_progression_modules_route_through_the_canonical_scope():
-    for path in ("farming.py", "lab.py", "quick.py", "progression.py", "gambling.py"):
+    for path in ("farming.py", "lab.py", "progression.py", "gambling.py"):
         text = source(path)
         assert "world_modes" in text, path
         assert "resolve_game_scope" in text or "get_game_records" in text, path
         assert "scope.scope_id" in text, path
 
     assert "effective_pot_capacity" in source("farming.py")
-    assert "effective_pot_capacity" in source("quick.py")
     assert "processing_queue_limit" in source("lab.py")
-    assert "effective_market_multiplier" in source("lab.py")
+    assert "effective_market_multiplier" in source("economy.py")
 
 
 def test_every_player_value_exchange_has_a_multiplayer_scope_gate():
@@ -47,11 +46,9 @@ def test_every_player_value_exchange_has_a_multiplayer_scope_gate():
     social = source("social.py")
     crime = source("crime.py")
 
-    assert "require_same_multiplayer_scope" in economy
     assert "require_multiplayer" in economy
     assert "require_multiplayer" in social
     assert "require_same_multiplayer_scope" in crime
-    assert '"transfer"' in economy
     assert '"auction"' in economy
     assert '"crew"' in social
     assert '"district"' in social

@@ -76,6 +76,9 @@ class CommandStub:
 
 
 class ContextStub:
+    def reset_cooldown(self):
+        self.cooldown_resets = getattr(self, "cooldown_resets", 0) + 1
+
     def __init__(self):
         self.author = SimpleNamespace(id=42, name="Actor", mention="<@42>")
         self.guild = SimpleNamespace(id=123)
@@ -90,57 +93,10 @@ def target():
     return SimpleNamespace(id=77, name="Target", mention="<@77>")
 
 
-def test_give_conserves_value_across_sender_and_receiver():
-    async def scenario():
-        db = MemoryDatabase()
-        ctx = ContextStub()
-        cog = Economy(SimpleNamespace(db=db))
-
-        before_total = db.profiles[(123, 42)]["grams"] + db.profiles[(123, 77)]["grams"]
-
-        await Economy.give.callback(cog, ctx, target(), 300)
-
-        assert db.profiles[(123, 42)]["grams"] == 700
-        assert db.profiles[(123, 77)]["grams"] == 800
-        assert db.profiles[(123, 42)]["grams"] + db.profiles[(123, 77)]["grams"] == before_total
-        assert db.dirty_profiles == {(123, 42), (123, 77)}
-        assert "Transferred" in ctx.sent[-1][0][0]
-
-    asyncio.run(scenario())
 
 
-def test_give_receiver_load_failure_does_not_debit_sender():
-    async def scenario():
-        db = MemoryDatabase(fail_user_id=77)
-        ctx = ContextStub()
-        cog = Economy(SimpleNamespace(db=db))
-        sender_before = dict(db.profiles[(123, 42)])
-
-        with pytest.raises(RuntimeError, match="simulated profile load failure"):
-            await Economy.give.callback(cog, ctx, target(), 300)
-
-        assert db.profiles[(123, 42)] == sender_before
-        assert db.dirty_profiles == set()
-
-    asyncio.run(scenario())
 
 
-def test_give_insufficient_funds_leaves_both_profiles_unchanged():
-    async def scenario():
-        db = MemoryDatabase()
-        ctx = ContextStub()
-        cog = Economy(SimpleNamespace(db=db))
-        sender_before = dict(db.profiles[(123, 42)])
-        receiver_before = dict(db.profiles[(123, 77)])
-
-        await Economy.give.callback(cog, ctx, target(), 2_000)
-
-        assert db.profiles[(123, 42)] == sender_before
-        assert db.profiles[(123, 77)] == receiver_before
-        assert db.dirty_profiles == set()
-        assert "Insufficient funds" in ctx.sent[-1][0][0]
-
-    asyncio.run(scenario())
 
 
 def test_successful_steal_conserves_victim_wallet_into_dirty_cash(monkeypatch):
@@ -159,7 +115,7 @@ def test_successful_steal_conserves_victim_wallet_into_dirty_cash(monkeypatch):
             + db.profiles[(123, 42)]["dirty_cash"]
         )
 
-        await Crime.steal.callback(cog, ctx, target())
+        await Crime.steal(cog, ctx, target())
 
         robber = db.profiles[(123, 42)]
         victim = db.profiles[(123, 77)]
@@ -188,12 +144,12 @@ def test_too_poor_robbery_target_causes_zero_partial_mutation(monkeypatch):
         robber_before = dict(db.profiles[(123, 42)])
         victim_before = dict(db.profiles[(123, 77)])
 
-        await Crime.steal.callback(cog, ctx, target())
+        await Crime.steal(cog, ctx, target())
 
         assert db.profiles[(123, 42)] == robber_before
         assert db.profiles[(123, 77)] == victim_before
         assert db.dirty_profiles == set()
-        assert ctx.command.reset_count == 1
+        assert ctx.cooldown_resets == 1
         assert "too poor to rob" in ctx.sent[-1][0][0]
 
     asyncio.run(scenario())

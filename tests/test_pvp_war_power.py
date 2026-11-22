@@ -103,7 +103,7 @@ def test_veteran_crew_beats_alt_army_for_the_district():
         )
 
         ctx = ContextStub(42)
-        await Social.crew_war.callback(cog, ctx)
+        await Social.crew_war(cog, ctx)
 
         assert database.world["district"]["owner_crew_id"] == "vets"
         message = ctx.sent[-1][0][0]
@@ -122,7 +122,7 @@ def test_war_on_empty_district_still_claims_without_a_fight():
         _crew(database, "solo", "Solo Crew", [42], [5])
 
         ctx = ContextStub(42)
-        await Social.crew_war.callback(cog, ctx)
+        await Social.crew_war(cog, ctx)
 
         assert database.world["district"]["owner_crew_id"] == "solo"
         assert "claimed the empty district" in ctx.sent[-1][0][0]

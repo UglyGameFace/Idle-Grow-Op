@@ -13,8 +13,7 @@ def test_lab_routes_inventory_queue_and_values_to_the_active_save():
     assert "resolve_game_scope" in text
     assert text.count("scope.scope_id") >= 8
     assert "processing_queue_limit(scope)" in text
-    assert "effective_market_multiplier(world, scope)" in text
-    assert "scope.multiplayer" in text
+    assert "batch_input_value(" in text  # values route through tracked batch quality (PR #88), not the world market
 
 
 def test_every_casino_settlement_stays_in_the_starting_scope():

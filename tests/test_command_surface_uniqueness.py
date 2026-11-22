@@ -13,7 +13,6 @@ CANONICAL_EXTENSIONS = (
     "gambling",
     "lab",
     "progression",
-    "quick",
     "profile_signatures",
     "sesh",
     "social",

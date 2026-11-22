@@ -39,7 +39,6 @@ from world_modes import (
     WorldModeDenied,
     effective_market_multiplier,
     require_multiplayer,
-    require_same_multiplayer_scope,
     resolve_game_scope,
 )
 
@@ -460,56 +459,7 @@ class Economy(commands.Cog):
         world = await self.bot.db.get_world(scope.scope_id)
         return scope, world
 
-    @commands.hybrid_command(name="balance", aliases=["bal", "cash", "wallet"])
-    async def balance(self, ctx, target: discord.User = None):
-        target = target or ctx.author
-        scope, user = await self._profile(ctx, target.id)
-        clean_cash = max(0, int(user.get("grams", 0)))
-        dirty_cash = max(0, int(user.get("dirty_cash", 0)))
-        embed = discord.Embed(color=discord.Color.green())
-        embed.set_author(name=f"{target.name}'s Wallet", icon_url=target.display_avatar.url)
-        embed.description = f"**Active save:** {scope.emoji} {scope.label}"
-        embed.add_field(name="💸 Clean Cash", value=f"${clean_cash:,}", inline=True)
-        if dirty_cash:
-            embed.add_field(name="🧼 Dirty Cash", value=f"${dirty_cash:,}", inline=True)
-        await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="give", aliases=["pay", "transfer"])
-    async def give(self, ctx, target: discord.User, amount: int):
-        try:
-            transfer_amount = require_positive_amount(amount)
-        except ValueError:
-            return await ctx.send("❌ Amount must be a positive whole number.")
-        if target.id == ctx.author.id:
-            return await ctx.send("❌ Can't pay yourself.")
-
-        guild_id = require_guild_id(ctx)
-        scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
-        target_scope = await resolve_game_scope(self.bot.db, guild_id, target.id)
-        try:
-            require_same_multiplayer_scope(scope, target_scope, "transfer")
-        except WorldModeDenied as exc:
-            return await ctx.send(str(exc))
-
-        sender = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
-        if await jail_guard(ctx, sender, "trade"):
-            return
-        transfer_error = None
-        async with self.bot.db.scope_lock(scope.scope_id):
-            receiver = await self.bot.db.get_profile(scope.scope_id, target.id)
-            sender_balance = max(0, int(sender.get("grams", 0)))
-            if sender_balance < transfer_amount:
-                transfer_error = "💸 **Insufficient funds.**"
-            else:
-                sender["grams"] = sender_balance - transfer_amount
-                receiver["grams"] = max(0, int(receiver.get("grams", 0))) + transfer_amount
-                self.bot.db.mark_profile_dirty(scope.scope_id, ctx.author.id)
-                self.bot.db.mark_profile_dirty(scope.scope_id, target.id)
-        if transfer_error:
-            return await ctx.send(transfer_error)
-        await ctx.send(f"💸 **Transferred:** ${transfer_amount:,} to {target.mention}.")
-
-    @commands.hybrid_command(name="market")
     @panel_action("market", cog="Economy")
     async def market(self, ctx):
         """Show current strain prices and the market mood."""
@@ -557,10 +507,8 @@ class Economy(commands.Cog):
         )
         await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="leaderboard", aliases=["lb", "top", "rich"])
     @panel_action("leaderboard", cog="Economy")
     async def leaderboard(self, ctx):
-        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
@@ -584,10 +532,8 @@ class Economy(commands.Cog):
         )
         await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="inventory", aliases=["inv", "bag", "stash"])
     @panel_action("inventory", cog="Economy")
     async def inventory(self, ctx):
-        ctx = GameResponder.from_context(ctx)
         scope, user = await self._profile(ctx)
         items = _inv_dict(user)
         flower = user.get("flower_stash", {})
@@ -800,55 +746,9 @@ class Economy(commands.Cog):
             f"for **${cost * purchase_quantity:,}**."
         )
 
-    @commands.hybrid_command(name="shop", aliases=["store"])
-    async def shop(self, ctx, category: str = "all"):
-        guild_id = require_guild_id(ctx)
-        interaction = ctx.interaction
-        if interaction is not None:
-            await ctx.defer(ephemeral=True)
 
-        scope, profile = await self._profile(ctx)
-        normalized = str(category or "all").lower().strip()
-        if normalized not in {"all", "seeds", "equipment", "misc"}:
-            normalized = "all"
-        view = ShopView(
-            self,
-            ctx.author.id,
-            guild_id,
-            category=normalized,
-        )
-        view.rebuild(profile)
-        embed = self.build_shop_embed(scope, profile, category=normalized)
-
-        if interaction is not None:
-            view.message = await interaction.edit_original_response(
-                embed=embed,
-                view=view,
-            )
-            return
-
-        view.message = await ctx.send(
-            embed=embed,
-            view=view,
-        )
-
-    @commands.hybrid_command(name="buy")
-    async def buy(self, ctx, *, item_name: str):
-        scope, user = await self._profile(ctx)
-        if await jail_guard(ctx, user, "buy"):
-            return
-        _success, message = await self._purchase_item(
-            scope,
-            user,
-            ctx.author.id,
-            item_name,
-        )
-        await ctx.send(message)
-
-    @commands.hybrid_command(name="sell")
     @panel_action("sell", cog="Economy")
     async def sell(self, ctx, amount: str = "all", *, strain_name: str = None):
-        ctx = GameResponder.from_context(ctx)
         scope, user = await self._profile(ctx)
         if await jail_guard(ctx, user, "sell"):
             return
@@ -923,10 +823,8 @@ class Economy(commands.Cog):
         )
         await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="sellconc")
     @panel_action("sellconc", cog="Economy")
     async def sellconc(self, ctx, amount: str = "all", *, type_name: str = None):
-        ctx = GameResponder.from_context(ctx)
         scope, user = await self._profile(ctx)
         if await jail_guard(ctx, user, "sell"):
             return
@@ -1021,10 +919,8 @@ class Economy(commands.Cog):
             self.bot.db.mark_world_dirty(scope_id)
         return changed
 
-    @commands.hybrid_group(invoke_without_command=True)
     @panel_action("auction", cog="Economy")
     async def auction(self, ctx):
-        ctx = GameResponder.from_context(ctx)
         scope, world = await self._world(ctx)
         try:
             require_multiplayer(scope, "auction")
@@ -1049,10 +945,8 @@ class Economy(commands.Cog):
         embed.set_footer(text="Use /bid auction_id:<id> amount:<amount> or /auction list item_name:<item> start_price:<price> buyout:<buyout>")
         await ctx.send(embed=embed)
 
-    @auction.command(name="list")
     @panel_action("auction list", cog="Economy")
     async def auction_list(self, ctx, item_name: str, start_price: int, buyout: int = 0):
-        ctx = GameResponder.from_context(ctx)
         try:
             valid_start, valid_buyout = validate_auction_prices(start_price, buyout)
         except ValueError as exc:
@@ -1090,10 +984,8 @@ class Economy(commands.Cog):
             return await ctx.send(list_error)
         await ctx.send(f"🔨 **Listed!** {clean_item} for ${valid_start:,}. ID: `{auction_id}`")
 
-    @commands.hybrid_command(name="bid")
     @panel_action("bid", cog="Economy")
     async def bid(self, ctx, auction_id: str, amount: int):
-        ctx = GameResponder.from_context(ctx)
         scope, user = await self._profile(ctx)
         try:
             require_multiplayer(scope, "auction")

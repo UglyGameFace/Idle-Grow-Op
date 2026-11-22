@@ -207,20 +207,13 @@ def test_panel_action_decorator_registers_and_returns_function():
 # identical code.
 
 def _assert_converted(cog_cls, cog_name, names):
-    from discord.ext import commands as _commands
+    import inspect as _inspect
 
-    callbacks = {}
-    for attr in vars(cog_cls).values():
-        if isinstance(attr, _commands.Group):
-            callbacks[attr.name] = attr.callback
-            for sub in attr.commands:
-                callbacks[f"{attr.name} {sub.name}"] = sub.callback
-        elif isinstance(attr, _commands.Command):
-            callbacks[attr.name] = attr.callback
     for name in names:
         action = panel_actions.PANEL_ACTIONS[name]
         assert action.cog_name == cog_name, name
-        assert action.handler is callbacks[name], name
+        assert _inspect.isfunction(action.handler), name
+        assert action.handler.__qualname__.split(".")[0] == cog_name, name
 
 
 def test_farming_and_lab_are_converted():
@@ -255,15 +248,13 @@ def test_crime_is_converted_with_matching_cooldown_specs():
 
     names = ["heist", "steal", "launder", "heat", "heiststats", "topheists"]
     _assert_converted(Crime, "Crime", names)
-    # The registry cooldown must carry the framework bucket's exact
-    # numbers — the guard replaces the decorator, never re-tunes it.
-    for name in ("steal", "launder"):
-        buckets = vars(Crime)[name]._buckets
-        spec = panel_actions.PANEL_ACTIONS[name].cooldown
-        assert spec is not None
-        assert spec.rate == buckets._cooldown.rate
-        assert spec.per == buckets._cooldown.per
-        assert spec.bucket == panel_actions.BUCKET_USER
+    # The registry cooldowns carry the exact numbers the framework
+    # buckets had (steal 1/300s, launder 1/30s, both per user) — the
+    # guard replaced the decorator without re-tuning it.
+    steal = panel_actions.PANEL_ACTIONS["steal"].cooldown
+    launder = panel_actions.PANEL_ACTIONS["launder"].cooldown
+    assert (steal.rate, steal.per, steal.bucket) == (1, 300, panel_actions.BUCKET_USER)
+    assert (launder.rate, launder.per, launder.bucket) == (1, 30, panel_actions.BUCKET_USER)
 
 
 def test_gambling_is_converted():
@@ -310,12 +301,9 @@ def test_social_is_converted_including_the_crew_tree():
         ],
     )
     # Crew war's cooldown is per-GUILD (one war per hour per server),
-    # and the registry spec must match the framework bucket exactly.
-    war = next(c for c in vars(Social)["crew"].commands if c.name == "war")
+    # carrying the exact numbers its framework bucket had.
     spec = panel_actions.PANEL_ACTIONS["crew war"].cooldown
-    assert spec.rate == war._buckets._cooldown.rate
-    assert spec.per == war._buckets._cooldown.per
-    assert spec.bucket == panel_actions.BUCKET_GUILD
+    assert (spec.rate, spec.per, spec.bucket) == (1, 3600, panel_actions.BUCKET_GUILD)
 
 
 def test_sesh_starters_are_converted():

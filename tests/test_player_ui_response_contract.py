@@ -200,32 +200,6 @@ def test_notification_toggle_acknowledges_before_persistence_work():
     asyncio.run(scenario())
 
 
-def test_notifications_slash_launch_acknowledges_before_state_load():
-    async def scenario():
-        response = ResponseStub()
-        interaction = SimpleNamespace(
-            guild_id=123,
-            user=SimpleNamespace(id=42),
-            response=response,
-            edit_original_response=AsyncMock(return_value=SimpleNamespace()),
-        )
-        cog = NotificationPreferencesCog(SimpleNamespace())
-        scope = SimpleNamespace(emoji="🏙️", label="Current Server World")
-        prefs = NotificationPreferences(True, True, True)
-
-        async def get_state(guild_id, user_id):
-            assert response.done is True
-            assert (guild_id, user_id) == (123, 42)
-            return scope, prefs
-
-        cog.get_state = get_state
-
-        await NotificationPreferencesCog.notifications.callback(cog, interaction)
-
-        assert response.defer_calls == [{"ephemeral": True, "thinking": True}]
-        interaction.edit_original_response.assert_awaited_once()
-
-    asyncio.run(scenario())
 
 
 def test_player_world_selection_acknowledges_before_mode_mutation():
@@ -331,7 +305,7 @@ def test_world_mode_slash_launch_acknowledges_before_database_load():
 
         cog = WorldModes(SimpleNamespace(db=Database()))
 
-        await WorldModes.world_mode.callback(cog, Context())
+        await WorldModes.world_mode(cog, Context())
 
         assert response.defer_calls == [{"ephemeral": True}]
         interaction_obj.edit_original_response.assert_awaited_once()
@@ -339,40 +313,6 @@ def test_world_mode_slash_launch_acknowledges_before_database_load():
     asyncio.run(scenario())
 
 
-def test_onboarding_start_acknowledges_before_state_build():
-    async def scenario():
-        response = ResponseStub()
-        interaction_obj = SimpleNamespace(
-            response=response,
-            edit_original_response=AsyncMock(return_value=SimpleNamespace()),
-        )
-
-        class Context:
-            guild = SimpleNamespace(id=123)
-            author = SimpleNamespace(id=42)
-            interaction = interaction_obj
-
-            async def defer(self, **kwargs):
-                await response.defer(**kwargs)
-
-            async def send(self, *_args, **_kwargs):
-                raise AssertionError("slash guide must edit its deferred response")
-
-        cog = Onboarding(SimpleNamespace())
-
-        async def build_start_embed(guild_id, user_id):
-            assert response.done is True
-            assert (guild_id, user_id) == (123, 42)
-            return "start-panel"
-
-        cog.build_start_embed = build_start_embed
-
-        await Onboarding.start.callback(cog, Context())
-
-        assert response.defer_calls == [{"ephemeral": True}]
-        interaction_obj.edit_original_response.assert_awaited_once()
-
-    asyncio.run(scenario())
 
 
 def test_onboarding_next_step_acknowledges_before_state_build():
@@ -452,7 +392,7 @@ def test_profile_settings_slash_launch_acknowledges_before_panel_build():
 
         cog.build_settings_panel = build_settings_panel
 
-        await ProfileSignatures.profile_settings.callback(cog, Context())
+        await ProfileSignatures.profile_settings(cog, Context())
 
         assert response.defer_calls == [{"ephemeral": True}]
         interaction_obj.edit_original_response.assert_awaited_once()
@@ -514,7 +454,7 @@ def test_profile_settings_hub_adapter_keeps_followup_path_without_ctx_defer():
 
         cog.build_settings_panel = build_settings_panel
 
-        await ProfileSignatures.profile_settings.callback(cog, HubLikeContext())
+        await ProfileSignatures.profile_settings(cog, HubLikeContext())
 
         assert len(sent) == 1
         assert sent[0][1]["ephemeral"] is True

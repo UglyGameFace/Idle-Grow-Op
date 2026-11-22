@@ -12,7 +12,6 @@ CANONICAL_EXTENSIONS = {
     "gambling",
     "lab",
     "progression",
-    "quick",
     "sesh",
     "social",
     "tasks",

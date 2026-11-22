@@ -176,7 +176,6 @@ class Automation(commands.Cog):
             return False
         return True
 
-    @commands.hybrid_command(name="automation")
     @panel_action("automation", cog="Automation")
     async def automation(self, ctx, mode: str = "status"):
         """Check or toggle your Grow Crew automation (on/off/status)."""

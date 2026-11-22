@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_ai_keeps_chat_without_image_generation_surface():
     source = (ROOT / "ai.py").read_text(encoding="utf-8")
 
-    assert '@commands.hybrid_command(name="chat"' in source
+    assert '@panel_action("chat", cog="AI"' in source
     assert 'name="imagine"' not in source
     assert 'aliases=["draw", "img"]' not in source
     assert "images/generations" not in source

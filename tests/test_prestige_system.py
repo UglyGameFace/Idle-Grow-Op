@@ -151,7 +151,7 @@ def test_prestige_command_and_confirm_flow():
                 sent.append(kwargs)
                 return SimpleNamespace(id=999)
 
-        await Progression.prestige.callback(cog, Ctx())
+        await Progression.prestige(cog, Ctx())
         assert len(sent) == 1
         view = sent[0]["view"]
         assert isinstance(view.children[0], discord.ui.Button)
@@ -191,7 +191,7 @@ def test_prestige_command_refuses_below_required_level():
                 sent.append(kwargs)
                 return SimpleNamespace(id=999)
 
-        await Progression.prestige.callback(cog, Ctx())
+        await Progression.prestige(cog, Ctx())
         assert "view" not in sent[0]
         assert str(PRESTIGE_REQUIRED_LEVEL) in sent[0]["embed"].description
         assert profile["level"] == 1

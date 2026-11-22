@@ -8,7 +8,6 @@ from economy import Economy
 from farming import Farming
 from gambling import Gambling
 from lab import Lab
-from quick import Quick
 from social import Social
 from world_modes import POLICY_SERVER, POLICY_SOLO, new_world_mode_config
 
@@ -109,7 +108,7 @@ def test_economy_leaderboard_consumes_backend_tuple_contract():
         db.leaderboard_rows = [(77, 5_000), (88, 2_500)]
         ctx = ContextStub(guild_id, user_id)
 
-        await Economy.leaderboard.callback(Economy(SimpleNamespace(db=db)), ctx)
+        await Economy.leaderboard(Economy(SimpleNamespace(db=db)), ctx)
 
         embed = ctx.sent[-1][1]["embed"]
         assert "Player 77" in embed.description
@@ -136,7 +135,7 @@ def test_plant_callback_advances_current_plant_quest():
         db.profiles[(guild_id, user_id)] = profile
         ctx = ContextStub(guild_id, user_id)
 
-        await Farming.plant.callback(
+        await Farming.plant(
             Farming(SimpleNamespace(db=db)),
             ctx,
             strain_name="schwag",
@@ -170,7 +169,7 @@ def test_bulk_plant_selected_strain_is_atomic_and_advances_progress_by_batch():
         db.profiles[(guild_id, user_id)] = profile
         ctx = ContextStub(guild_id, user_id)
 
-        await Farming.plant.callback(
+        await Farming.plant(
             Farming(SimpleNamespace(db=db)),
             ctx,
             count=50,
@@ -210,7 +209,7 @@ def test_bulk_plant_clamps_to_current_empty_pots_without_overconsuming_seeds():
         db.profiles[(guild_id, user_id)] = profile
         ctx = ContextStub(guild_id, user_id)
 
-        await Farming.plant.callback(
+        await Farming.plant(
             Farming(SimpleNamespace(db=db)),
             ctx,
             count=10,
@@ -251,7 +250,7 @@ def test_bulk_plant_clamps_to_owned_selected_seed_only():
         db.profiles[(guild_id, user_id)] = profile
         ctx = ContextStub(guild_id, user_id)
 
-        await Farming.plant.callback(
+        await Farming.plant(
             Farming(SimpleNamespace(db=db)),
             ctx,
             count=10,
@@ -285,7 +284,7 @@ def test_lab_collect_callback_advances_current_collect_quest():
         db.profiles[(guild_id, user_id)] = profile
         ctx = ContextStub(guild_id, user_id)
 
-        await Lab.collect.callback(Lab(SimpleNamespace(db=db)), ctx)
+        await Lab.collect(Lab(SimpleNamespace(db=db)), ctx)
 
         assert profile["daily_quests"][0]["completed"] is True
         assert profile["concentrates"]["hash"] == 5
@@ -311,7 +310,7 @@ def test_launder_callback_updates_stat_achievement_source_and_quest():
         db.profiles[(guild_id, user_id)] = profile
         ctx = ContextStub(guild_id, user_id)
 
-        await Crime.launder.callback(Crime(SimpleNamespace(db=db)), ctx, amount="all")
+        await Crime.launder(Crime(SimpleNamespace(db=db)), ctx, amount="all")
 
         assert profile["daily_quests"][0]["completed"] is True
         assert profile["stats"]["laundered"] == 1_000
@@ -347,7 +346,7 @@ def test_crew_deposit_advances_cash_target_quest():
         }
         ctx = ContextStub(guild_id, user_id)
 
-        await Social.crew_deposit.callback(
+        await Social.crew_deposit(
             Social(SimpleNamespace(db=db)),
             ctx,
             amount=5_000,
@@ -394,28 +393,3 @@ def test_atomic_casino_play_advances_play_and_win_quests():
     asyncio.run(scenario())
 
 
-def test_quick_plant_advances_plant_quest_for_every_seed_planted():
-    async def scenario():
-        guild_id, user_id = 123456789012345678, 42
-        db = MemoryDatabase(guild_id, user_id)
-        profile = {
-            "level": 1,
-            "xp": 0,
-            "grams": 500,
-            "items": {"schwag seed": 2},
-            "plants": [],
-            "max_pots": 3,
-            "stats": {},
-            "achievements": [],
-        }
-        plant_quest = quest("plant", 2)
-        add_active_quests(profile, plant_quest)
-        db.profiles[(guild_id, user_id)] = profile
-        ctx = ContextStub(guild_id, user_id)
-
-        await Quick.qplant.callback(Quick(SimpleNamespace(db=db)), ctx, count=2)
-
-        assert plant_quest["completed"] is True
-        assert len(profile["plants"]) == 2
-
-    asyncio.run(scenario())
