@@ -226,3 +226,22 @@ def test_farming_and_lab_are_converted():
 
     _assert_converted(Farming, "Farming", ["plant", "harvest", "status", "strains"])
     _assert_converted(Lab, "Lab", ["process", "collect", "lab"])
+
+
+def test_economy_is_converted_including_the_auction_group():
+    from economy import Economy
+
+    _assert_converted(
+        Economy,
+        "Economy",
+        [
+            "market",
+            "leaderboard",
+            "inventory",
+            "sell",
+            "sellconc",
+            "bid",
+            "auction",
+            "auction list",
+        ],
+    )
