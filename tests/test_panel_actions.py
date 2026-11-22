@@ -364,3 +364,62 @@ def test_registry_covers_the_whole_hub_allowlist():
     import world_modes  # noqa: F401
 
     assert set(panel_actions.PANEL_ACTIONS) == set(SAFE_HUB_COMMANDS)
+
+
+def test_registry_dispatch_check_and_permission_denials():
+    async def scenario():
+        ran = []
+
+        async def handler(cog, ctx, **kwargs):
+            ran.append(1)
+
+        # custom check refuses
+        action = panel_actions.PanelAction(
+            "sell", "FakeCog", handler, check=lambda ctx: False
+        )
+        view = _hub_with_action("sell", action, SimpleNamespace())
+        interaction = _interaction()
+        await view.run_command(interaction, "sell")
+        assert not ran
+        assert "cannot use that action here" in interaction.followup.send.await_args.args[0]
+
+        # permission refuses (the fake user holds no guild permissions)
+        action.check = None
+        action.permission = "manage_guild"
+        interaction = _interaction()
+        await view.run_command(interaction, "sell")
+        assert not ran
+        assert "cannot use that action here" in interaction.followup.send.await_args.args[0]
+
+    asyncio.run(scenario())
+
+
+def test_registry_dispatch_defers_once_and_reports_handler_failure():
+    async def scenario():
+        async def handler(cog, ctx, **kwargs):
+            raise RuntimeError("boom")
+
+        action = panel_actions.PanelAction("sell", "FakeCog", handler)
+        view = _hub_with_action("sell", action, SimpleNamespace())
+        interaction = _interaction()
+        interaction.response = SimpleNamespace(
+            is_done=lambda: False,
+            send_message=AsyncMock(),
+            defer=AsyncMock(),
+        )
+        reports = []
+
+        async def fake_report(bot, inter, exc, label, *, surface):
+            reports.append((type(exc).__name__, surface))
+
+        globals_dict = GameHubView._run_panel_action.__globals__
+        original = globals_dict["report_player_ui_error"]
+        globals_dict["report_player_ui_error"] = fake_report
+        try:
+            await view.run_command(interaction, "sell")
+        finally:
+            globals_dict["report_player_ui_error"] = original
+        interaction.response.defer.assert_awaited_once()
+        assert reports == [("RuntimeError", "Game Hub action")]
+
+    asyncio.run(scenario())

@@ -744,63 +744,26 @@ class GameHubView(discord.ui.View):
         command_name: str,
         **kwargs,
     ) -> None:
-        action = PANEL_ACTIONS.get(command_name)
-        if action is not None and command_name in SAFE_HUB_COMMANDS:
-            return await self._run_panel_action(
-                interaction, command_name, action, **kwargs
-            )
-        command = None
+        """Dispatch a panel action by name.
+
+        The allow-list is the panel's public surface; the registry is
+        its implementation. An allow-listed name with no registration
+        is a conversion bug, surfaced to the player as temporary
+        unavailability (and made impossible by the registry contract
+        test, which requires the two sets to be equal).
+        """
+        denial = None
         if command_name not in SAFE_HUB_COMMANDS:
             denial = "❌ That action is not available from the game panel."
-        else:
-            command = self.cog.bot.get_command(command_name)
-            denial = (
-                f"⚠️ /{command_name} is temporarily unavailable."
-                if command is None or command.cog is None
-                else None
-            )
+        elif command_name not in PANEL_ACTIONS:
+            denial = f"⚠️ /{command_name} is temporarily unavailable."
         if denial is not None:
             if interaction.response.is_done():
                 return await interaction.followup.send(denial, ephemeral=True)
             return await interaction.response.send_message(denial, ephemeral=True)
-
-        if not interaction.response.is_done():
-            await interaction.response.defer(ephemeral=True, thinking=True)
-        ctx = GameResponder(self.cog.bot, interaction, command)
-        try:
-            # Hub actions originate from component/modal interactions, not slash-command
-            # invocations. HybridCommand.can_run() switches to discord.py's app-command
-            # path whenever ctx.interaction is present; that path expects interaction._baton
-            # to contain a real commands.Context, which component interactions do not have.
-            # Run the normal Command check pipeline explicitly against our restricted context.
-            if not await commands.Command.can_run(command, ctx):
-                raise commands.CheckFailure("command check failed")
-            ctx.prepare_cooldowns(command)
-            await command.callback(command.cog, ctx, **kwargs)
-        except commands.CommandOnCooldown as exc:
-            await interaction.followup.send(
-                f"⏳ Try again in **{exc.retry_after:.1f}s**.",
-                ephemeral=True,
-            )
-            return
-        except commands.CheckFailure:
-            await interaction.followup.send(
-                "❌ You cannot use that action here.",
-                ephemeral=True,
-            )
-            return
-        except Exception as exc:
-            # Command callbacks execute through this responder, not discord.py's
-            # View.on_error(). Use the same response-first reporting path as
-            # the Game Hub and Shop component handlers.
-            return await report_player_ui_error(
-                self.cog.bot,
-                interaction,
-                exc,
-                SimpleNamespace(label=f"/{command_name}"),
-                surface="Game Hub action",
-            )
-        await self.refresh_original(interaction)
+        return await self._run_panel_action(
+            interaction, command_name, PANEL_ACTIONS[command_name], **kwargs
+        )
 
     # Where each recommendation is acted on. The next-move button takes
     # the player to this page; it never performs the action itself, so

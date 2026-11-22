@@ -118,21 +118,3 @@ def test_responder_defer_reflects_the_wrapped_invocation():
     assert wrapped.defer is defer
 
 
-def test_responder_reset_cooldown_uses_command_buckets():
-    class ProbeCog(commands.Cog):
-        @commands.hybrid_command(name="probe-steal")
-        @commands.cooldown(1, 300, commands.BucketType.user)
-        async def probe_steal(self, ctx):
-            pass
-
-    steal = ProbeCog.probe_steal
-    interaction = _interaction()
-    responder = GameResponder(SimpleNamespace(), interaction, steal)
-    # Preparing cooldowns against the responder must work exactly like it
-    # did against the old adapter: buckets key off author/guild/channel,
-    # timestamped by the interaction instead of a fabricated message.
-    responder.prepare_cooldowns(steal)
-    with pytest.raises(commands.CommandOnCooldown):
-        responder.prepare_cooldowns(steal)
-    responder.reset_cooldown()
-    responder.prepare_cooldowns(steal)  # no raise after reset
