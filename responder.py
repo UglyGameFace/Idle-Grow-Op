@@ -36,6 +36,9 @@ class GameResponder:
         self.channel = interaction.channel
         self.command = command
         self._context: commands.Context | None = None
+        # Set by the panel dispatcher for registry actions: refunds the
+        # action's own cooldown bucket on reset_cooldown().
+        self._panel_reset = None
 
     @classmethod
     def from_context(cls, ctx: commands.Context) -> "GameResponder":
@@ -49,6 +52,7 @@ class GameResponder:
         responder.channel = getattr(ctx, "channel", None)
         responder.command = getattr(ctx, "command", None)
         responder._context = ctx
+        responder._panel_reset = None
         return responder
 
     @property
@@ -116,3 +120,6 @@ class GameResponder:
             return
         if self.command is not None:
             self.command.reset_cooldown(self)
+            return
+        if self._panel_reset is not None:
+            self._panel_reset()

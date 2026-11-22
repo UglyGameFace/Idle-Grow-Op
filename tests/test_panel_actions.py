@@ -1,0 +1,197 @@
+"""Panel action registry foundation (conversion program, slice 1).
+
+Pins the registry's own machinery before any feature converts:
+the cooldown guard's window semantics, the registry contract against
+the hub allow-list, and registry-first dispatch in run_command —
+including cooldown denial, guild-only denial, and the reset hook a
+handler can call through its responder.
+"""
+import asyncio
+import sys
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+sys.path.insert(0, str(__file__).rsplit("/tests/", 1)[0])
+
+import panel_actions  # noqa: E402
+from game_hub import GameHubView  # noqa: E402
+from hub_shared import SAFE_HUB_COMMANDS  # noqa: E402
+from panel_actions import (  # noqa: E402
+    BUCKET_GUILD,
+    BUCKET_USER,
+    ActionOnCooldown,
+    CooldownGuard,
+    CooldownSpec,
+    panel_action,
+)
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_guard_enforces_rate_within_window():
+    guard = CooldownGuard(clock=FakeClock())
+    spec = CooldownSpec(rate=2, per=60)
+    ids = {"user_id": 1, "guild_id": 9, "channel_id": 3}
+    guard.acquire("x", spec, **ids)
+    guard.acquire("x", spec, **ids)
+    with pytest.raises(ActionOnCooldown) as caught:
+        guard.acquire("x", spec, **ids)
+    assert 0 < caught.value.retry_after <= 60
+
+
+def test_guard_window_resets_all_tokens_at_once():
+    clock = FakeClock()
+    guard = CooldownGuard(clock=clock)
+    spec = CooldownSpec(rate=1, per=30)
+    ids = {"user_id": 1, "guild_id": 9, "channel_id": 3}
+    guard.acquire("x", spec, **ids)
+    clock.now += 29
+    with pytest.raises(ActionOnCooldown):
+        guard.acquire("x", spec, **ids)
+    clock.now += 1
+    guard.acquire("x", spec, **ids)
+
+
+def test_guard_buckets_are_isolated_as_declared():
+    guard = CooldownGuard(clock=FakeClock())
+    user_spec = CooldownSpec(rate=1, per=60, bucket=BUCKET_USER)
+    guard.acquire("x", user_spec, user_id=1, guild_id=9, channel_id=3)
+    guard.acquire("x", user_spec, user_id=2, guild_id=9, channel_id=3)
+    guild_spec = CooldownSpec(rate=1, per=60, bucket=BUCKET_GUILD)
+    guard.acquire("y", guild_spec, user_id=1, guild_id=9, channel_id=3)
+    with pytest.raises(ActionOnCooldown):
+        guard.acquire("y", guild_spec, user_id=2, guild_id=9, channel_id=3)
+    guard.acquire("y", guild_spec, user_id=2, guild_id=10, channel_id=3)
+
+
+def test_guard_reset_refunds_the_bucket():
+    guard = CooldownGuard(clock=FakeClock())
+    spec = CooldownSpec(rate=1, per=300)
+    ids = {"user_id": 1, "guild_id": 9, "channel_id": 3}
+    guard.acquire("steal", spec, **ids)
+    guard.reset("steal", spec, **ids)
+    guard.acquire("steal", spec, **ids)
+
+
+def test_registry_names_stay_inside_the_hub_allowlist():
+    assert set(panel_actions.PANEL_ACTIONS) <= set(SAFE_HUB_COMMANDS)
+
+
+def _hub_with_action(name, action, cog):
+    panel_actions.PANEL_ACTIONS[name] = action
+    bot = SimpleNamespace(
+        get_cog=lambda cog_name: cog if cog_name == action.cog_name else None,
+        get_command=lambda _name: None,  # framework path would say unavailable
+    )
+    view = GameHubView(SimpleNamespace(bot=bot), 42, 123)
+    view.refresh_original = AsyncMock()
+    return view
+
+
+def _interaction(*, guild=True, user_id=42):
+    return SimpleNamespace(
+        response=SimpleNamespace(
+            is_done=lambda: True,
+            send_message=AsyncMock(),
+            defer=AsyncMock(),
+        ),
+        followup=SimpleNamespace(send=AsyncMock()),
+        user=SimpleNamespace(id=user_id, guild_permissions=None),
+        guild=SimpleNamespace(id=123) if guild else None,
+        channel=SimpleNamespace(id=555),
+    )
+
+
+@pytest.fixture(autouse=True)
+def _clean_registry():
+    snapshot = dict(panel_actions.PANEL_ACTIONS)
+    yield
+    panel_actions.PANEL_ACTIONS.clear()
+    panel_actions.PANEL_ACTIONS.update(snapshot)
+    panel_actions.GUARD._windows.clear()
+
+
+def test_registry_dispatch_wins_over_framework_fallback():
+    async def scenario():
+        calls = []
+
+        async def handler(cog, ctx, **kwargs):
+            calls.append((cog, kwargs))
+
+        action = panel_actions.PanelAction("sell", "FakeCog", handler)
+        view = _hub_with_action("sell", action, SimpleNamespace(tag="cog"))
+        await view.run_command(_interaction(), "sell", amount="all")
+        return calls
+
+    calls = asyncio.run(scenario())
+    assert len(calls) == 1 and calls[0][1] == {"amount": "all"}
+
+
+def test_registry_dispatch_enforces_cooldown_and_reset():
+    async def scenario():
+        calls = []
+
+        async def handler(cog, ctx, **kwargs):
+            calls.append(1)
+            ctx.reset_cooldown()
+
+        action = panel_actions.PanelAction(
+            "sell",
+            "FakeCog",
+            handler,
+            cooldown=CooldownSpec(rate=1, per=300),
+        )
+        view = _hub_with_action("sell", action, SimpleNamespace())
+        interaction = _interaction()
+        await view.run_command(interaction, "sell")
+        await view.run_command(interaction, "sell")  # reset by handler: allowed
+        assert len(calls) == 2
+
+        async def quiet_handler(cog, ctx, **kwargs):
+            calls.append(1)
+
+        action.handler = quiet_handler
+        panel_actions.GUARD._windows.clear()
+        await view.run_command(_interaction(), "sell")  # consumes the token
+        assert len(calls) == 3
+        blocked = _interaction()
+        await view.run_command(blocked, "sell")
+        assert len(calls) == 3  # this one hit the cooldown
+        sent = blocked.followup.send.await_args
+        assert "Try again in" in sent.args[0]
+
+    asyncio.run(scenario())
+
+
+def test_registry_dispatch_guild_only_denial():
+    async def scenario():
+        async def handler(cog, ctx, **kwargs):
+            raise AssertionError("must not run in DMs")
+
+        action = panel_actions.PanelAction(
+            "sell", "FakeCog", handler, guild_only=True
+        )
+        view = _hub_with_action("sell", action, SimpleNamespace())
+        interaction = _interaction(guild=False)
+        await view.run_command(interaction, "sell")
+        sent = interaction.followup.send.await_args
+        assert "cannot use that action here" in sent.args[0]
+
+    asyncio.run(scenario())
+
+
+def test_panel_action_decorator_registers_and_returns_function():
+    async def handler(cog, ctx):
+        return None
+
+    decorated = panel_action("sell", cog="FakeCog")(handler)
+    assert decorated is handler
+    assert panel_actions.PANEL_ACTIONS["sell"].handler is handler

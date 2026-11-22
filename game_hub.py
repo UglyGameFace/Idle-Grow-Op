@@ -29,6 +29,7 @@ from hub_components import (
     HubSeedSelect,
     HubStealTargetSelect,
 )
+from panel_actions import GUARD, PANEL_ACTIONS, ActionDenied, ActionOnCooldown
 from responder import GameResponder
 from game_data import GROWTH_CYCLES
 from market_core import market_board
@@ -667,12 +668,87 @@ class GameHubView(discord.ui.View):
                 wait=True,
             )
 
+    async def _run_panel_action(
+        self,
+        interaction: discord.Interaction,
+        command_name: str,
+        action,
+        **kwargs,
+    ) -> None:
+        """Dispatch a registry panel action: no framework involved.
+
+        Mirrors run_command's player-facing behavior exactly — the
+        same availability denial, the same defer, the same cooldown
+        and refusal messages — with the action's declared rules
+        (guild-only, permission, custom check, own cooldown guard)
+        enforced here instead of by command decorators.
+        """
+        cog = self.cog.bot.get_cog(action.cog_name)
+        if cog is None:
+            denial = f"⚠️ /{command_name} is temporarily unavailable."
+            if interaction.response.is_done():
+                return await interaction.followup.send(denial, ephemeral=True)
+            return await interaction.response.send_message(denial, ephemeral=True)
+        if not interaction.response.is_done():
+            await interaction.response.defer(ephemeral=True, thinking=True)
+        ctx = GameResponder(self.cog.bot, interaction)
+        try:
+            if action.guild_only and interaction.guild is None:
+                raise ActionDenied("guild only")
+            if action.permission is not None:
+                permissions = getattr(interaction.user, "guild_permissions", None)
+                if permissions is None or not getattr(
+                    permissions, action.permission, False
+                ):
+                    raise ActionDenied("missing permission")
+            if action.check is not None and not action.check(ctx):
+                raise ActionDenied("check failed")
+            if action.cooldown is not None:
+                bucket_ids = {
+                    "user_id": interaction.user.id,
+                    "guild_id": interaction.guild.id if interaction.guild else None,
+                    "channel_id": (
+                        interaction.channel.id if interaction.channel else None
+                    ),
+                }
+                GUARD.acquire(action.name, action.cooldown, **bucket_ids)
+                ctx._panel_reset = lambda: GUARD.reset(
+                    action.name, action.cooldown, **bucket_ids
+                )
+            await action.handler(cog, ctx, **kwargs)
+        except ActionOnCooldown as exc:
+            await interaction.followup.send(
+                f"⏳ Try again in **{exc.retry_after:.1f}s**.",
+                ephemeral=True,
+            )
+            return
+        except ActionDenied:
+            await interaction.followup.send(
+                "❌ You cannot use that action here.",
+                ephemeral=True,
+            )
+            return
+        except Exception as exc:
+            return await report_player_ui_error(
+                self.cog.bot,
+                interaction,
+                exc,
+                SimpleNamespace(label=f"/{command_name}"),
+                surface="Game Hub action",
+            )
+        await self.refresh_original(interaction)
+
     async def run_command(
         self,
         interaction: discord.Interaction,
         command_name: str,
         **kwargs,
     ) -> None:
+        action = PANEL_ACTIONS.get(command_name)
+        if action is not None and command_name in SAFE_HUB_COMMANDS:
+            return await self._run_panel_action(
+                interaction, command_name, action, **kwargs
+            )
         command = None
         if command_name not in SAFE_HUB_COMMANDS:
             denial = "❌ That action is not available from the game panel."
