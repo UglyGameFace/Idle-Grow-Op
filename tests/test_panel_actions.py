@@ -261,3 +261,27 @@ def test_crime_is_converted_with_matching_cooldown_specs():
         assert spec.rate == buckets._cooldown.rate
         assert spec.per == buckets._cooldown.per
         assert spec.bucket == panel_actions.BUCKET_USER
+
+
+def test_gambling_is_converted():
+    from gambling import Gambling
+
+    _assert_converted(
+        Gambling,
+        "Gambling",
+        [
+            "casino",
+            "casinolb",
+            "coinflip",
+            "slots",
+            "dice",
+            "hilo",
+            "rps",
+            "cups",
+            "keno",
+            "crash",
+            "wheel",
+            "blackjack",
+            "roulette",
+        ],
+    )
