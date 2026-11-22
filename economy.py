@@ -4,6 +4,7 @@ import time
 
 import discord
 from discord.ext import commands
+from panel_actions import panel_action
 from responder import GameResponder
 from market_core import market_board, strain_price_multiplier
 from seasons import season_at, spotlight_multiplier
@@ -509,6 +510,7 @@ class Economy(commands.Cog):
         await ctx.send(f"💸 **Transferred:** ${transfer_amount:,} to {target.mention}.")
 
     @commands.hybrid_command(name="market")
+    @panel_action("market", cog="Economy")
     async def market(self, ctx):
         """Show current strain prices and the market mood."""
         ctx = GameResponder.from_context(ctx)
@@ -556,6 +558,7 @@ class Economy(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="leaderboard", aliases=["lb", "top", "rich"])
+    @panel_action("leaderboard", cog="Economy")
     async def leaderboard(self, ctx):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -582,6 +585,7 @@ class Economy(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="inventory", aliases=["inv", "bag", "stash"])
+    @panel_action("inventory", cog="Economy")
     async def inventory(self, ctx):
         ctx = GameResponder.from_context(ctx)
         scope, user = await self._profile(ctx)
@@ -842,6 +846,7 @@ class Economy(commands.Cog):
         await ctx.send(message)
 
     @commands.hybrid_command(name="sell")
+    @panel_action("sell", cog="Economy")
     async def sell(self, ctx, amount: str = "all", *, strain_name: str = None):
         ctx = GameResponder.from_context(ctx)
         scope, user = await self._profile(ctx)
@@ -919,6 +924,7 @@ class Economy(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="sellconc")
+    @panel_action("sellconc", cog="Economy")
     async def sellconc(self, ctx, amount: str = "all", *, type_name: str = None):
         ctx = GameResponder.from_context(ctx)
         scope, user = await self._profile(ctx)
@@ -1016,6 +1022,7 @@ class Economy(commands.Cog):
         return changed
 
     @commands.hybrid_group(invoke_without_command=True)
+    @panel_action("auction", cog="Economy")
     async def auction(self, ctx):
         ctx = GameResponder.from_context(ctx)
         scope, world = await self._world(ctx)
@@ -1043,6 +1050,7 @@ class Economy(commands.Cog):
         await ctx.send(embed=embed)
 
     @auction.command(name="list")
+    @panel_action("auction list", cog="Economy")
     async def auction_list(self, ctx, item_name: str, start_price: int, buyout: int = 0):
         ctx = GameResponder.from_context(ctx)
         try:
@@ -1083,6 +1091,7 @@ class Economy(commands.Cog):
         await ctx.send(f"🔨 **Listed!** {clean_item} for ${valid_start:,}. ID: `{auction_id}`")
 
     @commands.hybrid_command(name="bid")
+    @panel_action("bid", cog="Economy")
     async def bid(self, ctx, auction_id: str, amount: int):
         ctx = GameResponder.from_context(ctx)
         scope, user = await self._profile(ctx)
