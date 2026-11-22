@@ -797,7 +797,14 @@ def test_unavailable_hub_actions_respect_initial_or_acknowledged_response():
             return None
 
         hub = GameHubView(
-            SimpleNamespace(bot=SimpleNamespace(get_command=get_command)),
+            SimpleNamespace(
+                bot=SimpleNamespace(
+                    get_command=get_command,
+                    # "plant" dispatches through the panel registry now;
+                    # a missing cog must produce the same denial.
+                    get_cog=lambda _name: None,
+                )
+            ),
             42,
             123,
         )
@@ -819,8 +826,10 @@ def test_unavailable_hub_actions_respect_initial_or_acknowledged_response():
                     assert response.messages == [(expected, True)]
                     followup.send.assert_not_awaited()
 
-        # Disallowed/admin commands never reach the command lookup.
-        assert looked_up == ["plant", "plant"]
+        # Disallowed/admin commands never reach the command lookup, and
+        # "plant" — converted to the panel registry — is denied by the
+        # registry path (missing cog) without touching it either.
+        assert looked_up == []
 
     asyncio.run(scenario())
 

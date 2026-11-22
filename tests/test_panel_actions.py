@@ -195,3 +195,34 @@ def test_panel_action_decorator_registers_and_returns_function():
     decorated = panel_action("sell", cog="FakeCog")(handler)
     assert decorated is handler
     assert panel_actions.PANEL_ACTIONS["sell"].handler is handler
+
+
+# --- Conversion coverage -------------------------------------------------
+# As each cog converts, its routed actions must be registered with the
+# registry handler being the very function the framework callback wraps
+# (dual registration during the transition), so both dispatch paths run
+# identical code.
+
+def _assert_converted(cog_cls, cog_name, names):
+    from discord.ext import commands as _commands
+
+    callbacks = {}
+    for attr in vars(cog_cls).values():
+        if isinstance(attr, _commands.Group):
+            callbacks[attr.name] = attr.callback
+            for sub in attr.commands:
+                callbacks[f"{attr.name} {sub.name}"] = sub.callback
+        elif isinstance(attr, _commands.Command):
+            callbacks[attr.name] = attr.callback
+    for name in names:
+        action = panel_actions.PANEL_ACTIONS[name]
+        assert action.cog_name == cog_name, name
+        assert action.handler is callbacks[name], name
+
+
+def test_farming_and_lab_are_converted():
+    from farming import Farming
+    from lab import Lab
+
+    _assert_converted(Farming, "Farming", ["plant", "harvest", "status", "strains"])
+    _assert_converted(Lab, "Lab", ["process", "collect", "lab"])
