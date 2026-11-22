@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import datetime
 
 import discord
 from discord.ext import commands
@@ -90,26 +89,6 @@ class GameResponder:
             **kwargs,
         )
 
-    def prepare_cooldowns(self, command: commands.Command) -> None:
-        """Run ``command``'s cooldown check the way discord.py would for a
-        real invocation. discord.py timestamps the bucket from the
-        invocation message; a component interaction's honest timestamp is
-        its own creation time, so the check is replicated against that
-        instead of fabricating a message for the interaction to carry."""
-        if self._context is not None:
-            command._prepare_cooldowns(self._context)
-            return
-        buckets = command._buckets
-        if not buckets.valid:
-            return
-        current = self.interaction.created_at.replace(
-            tzinfo=datetime.timezone.utc
-        ).timestamp()
-        bucket = buckets.get_bucket(self, current)
-        if bucket is not None:
-            retry_after = bucket.update_rate_limit(current)
-            if retry_after:
-                raise commands.CommandOnCooldown(bucket, retry_after, buckets.type)
 
     def reset_cooldown(self) -> None:
         """Refund the owning command's cooldown (e.g. a robbery target who
