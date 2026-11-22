@@ -488,7 +488,7 @@ class GameHubView(discord.ui.View):
         else:
             self.add_action(
                 "next_move",
-                "Do Next Move",
+                "Take Me There",
                 "🧭",
                 row=1,
                 style=discord.ButtonStyle.success,
@@ -705,6 +705,20 @@ class GameHubView(discord.ui.View):
             )
         await self.refresh_original(interaction)
 
+    # Where each recommendation is acted on. The next-move button takes
+    # the player to this page; it never performs the action itself, so
+    # playing the game can't collapse into pressing one button — the
+    # player still makes the sale, harvest, and claim in context, where
+    # the prices, amounts, and choices are visible.
+    NEXT_MOVE_DESTINATIONS = {
+        "sell": "inventory",
+        "harvest": "grow",
+        "status": "grow",
+        "plant": "grow",
+        "collect": "lab",
+        "daily": "progress",
+    }
+
     async def perform_next_move(self, interaction: discord.Interaction) -> None:
         if not interaction.response.is_done():
             await interaction.response.defer()
@@ -713,39 +727,15 @@ class GameHubView(discord.ui.View):
 
         if step.key == "world_mode":
             return await self.run_command(interaction, "world-mode")
-        if step.key == "sell":
-            return await self.run_command(
-                interaction,
-                "sell",
-                amount="all",
-                strain_name=None,
-            )
-        if step.key == "harvest":
-            return await self.run_command(interaction, "harvest")
-        if step.key == "collect":
-            return await self.run_command(interaction, "collect")
-        if step.key == "status":
-            self.page = "grow"
-            return await self.refresh(interaction)
+        if step.key == "buy_seed":
+            return await self.open_shop(interaction, category="seeds")
         if step.key == "plant":
             marker = "strain_name:"
             if marker in step.command:
                 self.selected_seed = step.command.split(marker, 1)[1].strip()
                 self.selected_plant_quantity = "1"
-                return await self.run_command(
-                    interaction,
-                    "plant",
-                    count=1,
-                    strain_name=self.selected_seed,
-                )
-            self.page = "grow"
-            return await self.refresh(interaction)
-        if step.key == "buy_seed":
-            return await self.open_shop(interaction, category="seeds")
-        if step.key == "daily":
-            return await self.run_command(interaction, "growdaily")
-
-        return await self.run_command(interaction, "help")
+        self.page = self.NEXT_MOVE_DESTINATIONS.get(step.key, "home")
+        return await self.refresh(interaction)
 
     async def handle_action(self, interaction: discord.Interaction, action: str) -> None:
         if action == "refresh":

@@ -1234,7 +1234,7 @@ def test_crime_page_uses_user_picker_and_only_enables_robbery_after_selection():
     assert _button(view, "Rob Selected").disabled is False
 
 
-def test_home_page_exposes_one_tap_next_move():
+def test_home_page_exposes_next_move_navigation_button():
     profile = {
         "grams": 500,
         "level": 1,
@@ -1245,7 +1245,68 @@ def test_home_page_exposes_one_tap_next_move():
     view = GameHubView(SimpleNamespace(), 42, 123, page="home")
     view.rebuild(scope(), profile, {})
 
-    assert _button(view, "Do Next Move").disabled is False
+    assert _button(view, "Take Me There").disabled is False
+
+
+def _next_move_scenario(monkeypatch, step_key, command=""):
+    """Run perform_next_move with a stubbed recommendation.
+
+    Returns (view, run_command mock) after one press.
+    """
+    # Patch the exact globals dict perform_next_move reads. Other tests
+    # reload the game_hub extension, which can leave several module
+    # objects in play; name- and module-based patch targets can land on
+    # a copy the imported class never looks at.
+    monkeypatch.setitem(
+        GameHubView.perform_next_move.__globals__,
+        "choose_onboarding_step",
+        lambda *_args, **_kwargs: SimpleNamespace(key=step_key, command=command),
+    )
+
+    class Response:
+        def is_done(self):
+            return True
+
+    async def scenario():
+        view = GameHubView(SimpleNamespace(), 42, 123, page="home")
+        view.state = AsyncMock(return_value=(scope(), {}, {}))
+        view.refresh = AsyncMock()
+        view.run_command = AsyncMock()
+        view.open_shop = AsyncMock()
+        await view.perform_next_move(SimpleNamespace(response=Response()))
+        return view
+
+    return asyncio.run(scenario())
+
+
+def test_next_move_navigates_instead_of_executing(monkeypatch):
+    destinations = {
+        "sell": "inventory",
+        "harvest": "grow",
+        "collect": "lab",
+        "daily": "progress",
+        "status": "grow",
+    }
+    for step_key, expected_page in destinations.items():
+        view = _next_move_scenario(monkeypatch, step_key)
+        assert view.page == expected_page, step_key
+        view.run_command.assert_not_awaited()
+        view.refresh.assert_awaited_once()
+
+
+def test_next_move_plant_preselects_the_recommended_seed(monkeypatch):
+    view = _next_move_scenario(
+        monkeypatch, "plant", command="/plant strain_name:purple haze"
+    )
+    assert view.page == "grow"
+    assert view.selected_seed == "purple haze"
+    view.run_command.assert_not_awaited()
+
+
+def test_next_move_unknown_step_stays_home(monkeypatch):
+    view = _next_move_scenario(monkeypatch, "some_future_step")
+    assert view.page == "home"
+    view.run_command.assert_not_awaited()
 
 
 
