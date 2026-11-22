@@ -12,6 +12,7 @@ from typing import Any
 import aiohttp
 import discord
 from discord.ext import commands
+from panel_actions import panel_action
 from responder import GameResponder
 
 from persistence_context import GuildContextRequired, require_guild_id
@@ -1112,6 +1113,7 @@ class Sesh(commands.Cog):
         name="sesh",
         aliases=["cheers", "smoke", "blaze"],
     )
+    @panel_action("sesh", cog="Sesh")
     async def sesh(
         self,
         ctx: commands.Context,
@@ -1122,6 +1124,7 @@ class Sesh(commands.Cog):
         await self._start_session(ctx, "SESH", note)
 
     @commands.hybrid_command(name="movie")
+    @panel_action("movie", cog="Sesh")
     async def movie(
         self,
         ctx: commands.Context,
@@ -1132,6 +1135,7 @@ class Sesh(commands.Cog):
         await self._start_session(ctx, "MOVIE", note)
 
     @commands.hybrid_command(name="karaoke")
+    @panel_action("karaoke", cog="Sesh")
     async def karaoke(
         self,
         ctx: commands.Context,

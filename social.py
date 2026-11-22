@@ -3,6 +3,7 @@ import time
 
 import discord
 from discord.ext import commands
+from panel_actions import BUCKET_GUILD, CooldownSpec, panel_action
 from responder import GameResponder
 
 from economy_integrity import calculate_crew_power, require_positive_amount
@@ -60,6 +61,7 @@ class Social(commands.Cog):
         return True
 
     @commands.hybrid_command(name="profile", aliases=["me", "stats"])
+    @panel_action("profile", cog="Social")
     async def profile(self, ctx, target: discord.Member = None):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -119,6 +121,7 @@ class Social(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.hybrid_group(invoke_without_command=True, aliases=["c"])
+    @panel_action("crew", cog="Social")
     async def crew(self, ctx):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -134,6 +137,7 @@ class Social(commands.Cog):
         )
 
     @crew.command(name="create")
+    @panel_action("crew create", cog="Social")
     async def crew_create(self, ctx, *, name: str):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -182,6 +186,7 @@ class Social(commands.Cog):
         await ctx.send(f"✅ **Crew Created!** ID: `{crew_id}`")
 
     @crew.command(name="join")
+    @panel_action("crew join", cog="Social")
     async def crew_join(self, ctx, crew_id: str):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -213,6 +218,7 @@ class Social(commands.Cog):
         await ctx.send(f"✅ Joined **{crew['name']}**!")
 
     @crew.command(name="leave")
+    @panel_action("crew leave", cog="Social")
     async def crew_leave(self, ctx):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -293,6 +299,7 @@ class Social(commands.Cog):
         await ctx.send(leave_message)
 
     @crew.command(name="info")
+    @panel_action("crew info", cog="Social")
     async def crew_info(self, ctx, crew_id: str = None):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -322,6 +329,7 @@ class Social(commands.Cog):
         await ctx.send(embed=embed)
 
     @crew.command(name="deposit")
+    @panel_action("crew deposit", cog="Social")
     async def crew_deposit(self, ctx, amount: int):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -362,6 +370,7 @@ class Social(commands.Cog):
         await ctx.send(f"🏦 Deposited ${deposit:,}.")
 
     @crew.command(name="withdraw")
+    @panel_action("crew withdraw", cog="Social")
     async def crew_withdraw(self, ctx, amount: int):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
@@ -402,6 +411,7 @@ class Social(commands.Cog):
         await ctx.send(f"🏦 Withdrew ${withdrawal:,} from the crew bank.")
 
     @crew.command(name="war")
+    @panel_action("crew war", cog="Social", cooldown=CooldownSpec(1, 3600, bucket=BUCKET_GUILD))
     @commands.cooldown(1, 3600, commands.BucketType.guild)
     async def crew_war(self, ctx):
         ctx = GameResponder.from_context(ctx)
@@ -501,6 +511,7 @@ class Social(commands.Cog):
             )
 
     @commands.hybrid_command(name="district")
+    @panel_action("district", cog="Social")
     async def district(self, ctx):
         ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
