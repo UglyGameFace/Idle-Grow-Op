@@ -313,7 +313,7 @@ class Onboarding(commands.Cog):
             value=(
                 f"Tap **🎮 Play Game** below and use the highlighted section.\n"
                 f"{step.reason}\n"
-                "Everything is buttons — `/game` is the only command there is."
+                "Everything is buttons — `/idle` is the only command there is."
             ),
             inline=False,
         )
@@ -438,7 +438,7 @@ class Onboarding(commands.Cog):
         )
         embed.add_field(
             name="Player launch",
-            value="Share **`/game`** as the normal way to play. `/start` remains the guided first-run path.",
+            value="Share **`/idle`** — it is the only command there is, and the panel walks new players through their first grow.",
             inline=False,
         )
         embed.set_footer(text="Setup never requires copied Discord IDs or environment edits.")
@@ -448,7 +448,7 @@ class Onboarding(commands.Cog):
     def build_help_embed() -> discord.Embed:
         embed = discord.Embed(
             title="🌿 Idle Grow Help",
-            description="Use **🎮 Play Game** below or `/game` for the all-in-one player menu. Slash commands remain optional shortcuts.",
+            description="Use **🎮 Play Game** below or `/idle` — the only command there is. Everything in the game is buttons.",
             color=discord.Color.green(),
         )
         embed.add_field(

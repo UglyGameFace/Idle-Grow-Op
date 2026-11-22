@@ -700,7 +700,7 @@ class Tasks(commands.Cog):
         statuses = [
             f"Growing in {server_count:,} servers 🌿",
             "Solo Grow + Open World 🌍",
-            "/game • Build your empire",
+            "/idle • Build your empire",
         ]
         await self.bot.change_presence(activity=discord.Game(name=random.choice(statuses)))
 

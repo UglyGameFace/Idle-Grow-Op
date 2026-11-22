@@ -41,11 +41,11 @@ def _button(view, label):
     raise AssertionError(f"button {label!r} not found")
 
 
-def test_public_commands_are_game_only():
-    assert PUBLIC_COMMANDS == frozenset({"game"})
+def test_public_commands_are_idle_only():
+    assert PUBLIC_COMMANDS == frozenset({"idle"})
 
 
-def test_prune_leaves_only_game_in_the_tree():
+def test_prune_leaves_only_idle_in_the_tree():
     class FakeTree:
         def __init__(self, names):
             self._commands = [SimpleNamespace(name=n) for n in names]
@@ -56,9 +56,9 @@ def test_prune_leaves_only_game_in_the_tree():
         def remove_command(self, name):
             self._commands = [c for c in self._commands if c.name != name]
 
-    tree = FakeTree(["game", "sell", "setup", "crew", "sesh", "chat"])
+    tree = FakeTree(["idle", "sell", "setup", "crew", "sesh", "chat"])
     removed = prune_to_public_commands(tree)
-    assert [c.name for c in tree.get_commands()] == ["game"]
+    assert [c.name for c in tree.get_commands()] == ["idle"]
     assert sorted(removed) == ["chat", "crew", "sell", "sesh", "setup"]
 
 

@@ -1028,7 +1028,7 @@ class Sesh(commands.Cog):
         if not bool(config.get(SESH_ENABLED_KEY, False)):
             await ctx.send(
                 "ℹ️ Sesh is an optional Idle Grow community feature and is "
-                "disabled for this server. A server manager can enable it in the Server Setup panel (`/game` → Settings → Server Setup)."
+                "disabled for this server. A server manager can enable it in the Server Setup panel (`/idle` → Settings → Server Setup)."
             )
             return
 
@@ -1036,7 +1036,7 @@ class Sesh(commands.Cog):
         if not voice:
             await ctx.send(
                 "❌ Join an allowed Sesh voice room, or ask a server manager "
-                "to choose specific rooms or enable **All Voice Rooms** in Server Setup (`/game` → Settings)."
+                "to choose specific rooms or enable **All Voice Rooms** in Server Setup (`/idle` → Settings)."
             )
             return
 
@@ -1190,7 +1190,7 @@ class Sesh(commands.Cog):
     async def seshconfig(self, ctx: commands.Context) -> None:
         _, config = await self._guild_config(ctx.guild.id)
         await ctx.send(
-            "Use Server Setup (`/game` → Settings) for the Discord-native Sesh controls.\n"
+            "Use Server Setup (`/idle` → Settings) for the Discord-native Sesh controls.\n"
             f"Enabled: **{bool(config.get(SESH_ENABLED_KEY, False))}** | "
             f"All VCs: **{bool(config.get(ALLOW_ALL_VOICE_ROOMS_KEY, False))}** | "
             f"Selected VCs: **{len(config.get(VOICE_CHANNELS_KEY, []))}** | "

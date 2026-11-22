@@ -1308,7 +1308,7 @@ class GameHub(commands.Cog):
             )
             embed.add_field(
                 name="Play from this panel",
-                value="Use the section menu and buttons below — this panel is the whole game. `/game` is the only command there is.",
+                value="Use the section menu and buttons below — this panel is the whole game. `/idle` is the only command there is.",
                 inline=False,
             )
 
@@ -1368,19 +1368,19 @@ class GameHub(commands.Cog):
             view=view,
         )
 
-    @commands.hybrid_command(name="game")
+    @commands.hybrid_command(name="idle")
     async def game(self, ctx):
         """Open the private all-in-one player command center."""
         await self._send_hub_from_context(ctx)
 
     @commands.hybrid_command(name="menu")
     async def menu(self, ctx):
-        """Open the same player command center as /game."""
+        """Open the same player command center as /idle."""
         await self._send_hub_from_context(ctx)
 
     @commands.hybrid_command(name="play")
     async def play(self, ctx):
-        """Open the same player command center as /game."""
+        """Open the same player command center as /idle."""
         await self._send_hub_from_context(ctx)
 
 

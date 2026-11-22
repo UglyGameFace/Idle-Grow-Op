@@ -28,7 +28,7 @@ CONSOLIDATED_GAMEPLAY_COMMANDS = {
 
 ADVERTISED_PUBLIC_COMMAND_PATHS = {
     "help",
-    "game",
+    "idle",
     "menu",
     "play",
     "start",
@@ -156,20 +156,20 @@ def test_global_sync_publishes_required_commands_once():
     assert "sesh_setup" not in {command.name for command in synced}
 
 
-def test_global_sync_publishes_only_game_and_survives_reload():
+def test_global_sync_publishes_only_idle_and_survives_reload():
     tree = FakeTree(command_set("shop", "plant", "sesh"))
 
     synced = asyncio.run(main.sync_global_commands(tree))
 
-    assert [command.name for command in synced] == ["game"]
-    assert [command.name for command in tree.get_commands()] == ["game"]
+    assert [command.name for command in synced] == ["idle"]
+    assert [command.name for command in tree.get_commands()] == ["idle"]
 
     # An extension reload re-registers its commands in the tree; the
     # next sync must prune them again instead of publishing them.
     tree.add_command(SimpleNamespace(name="sell"))
     tree.add_command(SimpleNamespace(name="harvest"))
     synced = asyncio.run(main.sync_global_commands(tree))
-    assert [command.name for command in synced] == ["game"]
+    assert [command.name for command in synced] == ["idle"]
 
 
 def test_global_sync_retries_temporary_discord_http_failure(monkeypatch):
