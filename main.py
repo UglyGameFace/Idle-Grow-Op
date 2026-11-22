@@ -75,7 +75,20 @@ STALE_PUBLIC_COMMANDS = frozenset({"sesh_setup"})
 async def sync_global_commands(
     tree: app_commands.CommandTree,
 ) -> list[app_commands.AppCommand]:
-    """Publish the complete global command tree once before the bot connects."""
+    """Publish the public command tree: /game only, by construction.
+
+    Pruning happens HERE, at the single choke point every publication
+    flows through, so no path — startup, an extension reload that
+    re-registered its commands, an admin re-sync — can ever publish
+    more than the public set.
+    """
+    removed = prune_to_public_commands(tree)
+    if removed:
+        logger.info(
+            "Pruned %s application commands from the public tree; "
+            "only /game is public now",
+            len(removed),
+        )
     local_commands = list(tree.get_commands())
     local_names = {command.name for command in local_commands}
     if not local_names:
@@ -150,9 +163,13 @@ class IdleGrowBot(commands.Bot):
         self.command_sync_task: asyncio.Task | None = None
         self.command_sync_succeeded: bool | None = None
 
+    async def sync_public_commands(self) -> list[app_commands.AppCommand]:
+        """Publish the public tree (/game only) through the choke point."""
+        return await sync_global_commands(self.tree)
+
     async def _sync_commands_background(self) -> None:
         try:
-            await sync_global_commands(self.tree)
+            await self.sync_public_commands()
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -387,12 +404,6 @@ async def main() -> None:
     try:
         async with bot:
             await load_extensions()
-            removed = prune_to_public_commands(bot.tree)
-            logger.info(
-                "Pruned %s application commands from the public tree; "
-                "only /game is public now",
-                len(removed),
-            )
             await bot.start(TOKEN)
     finally:
         await database.close()
