@@ -11,6 +11,7 @@ from typing import Any
 
 import discord
 from discord.ext import commands
+from panel_actions import panel_action
 from responder import GameResponder
 
 from persistence_context import GuildContextRequired, require_guild_id
@@ -562,6 +563,7 @@ class ProfileSignatures(commands.Cog):
         description="Privately edit profile platforms and privacy",
     )
     @commands.guild_only()
+    @panel_action("profile-settings", cog="ProfileSignatures", guild_only=True)
     async def profile_settings(self, ctx: commands.Context) -> None:
         ctx = GameResponder.from_context(ctx)
         try:

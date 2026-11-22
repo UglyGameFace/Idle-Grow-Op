@@ -15,6 +15,7 @@ from typing import Any
 
 from discord.ext import commands
 
+from panel_actions import panel_action
 from responder import GameResponder
 from economy_integrity import calculate_harvest_outcome, merge_concentrate_quality, require_positive_amount
 from game_data import CONCENTRATE_TYPES, GROWTH_CYCLES
@@ -176,6 +177,7 @@ class Automation(commands.Cog):
         return True
 
     @commands.hybrid_command(name="automation")
+    @panel_action("automation", cog="Automation")
     async def automation(self, ctx, mode: str = "status"):
         """Check or toggle your Grow Crew automation (on/off/status)."""
         ctx = GameResponder.from_context(ctx)

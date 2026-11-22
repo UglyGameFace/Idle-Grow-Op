@@ -9,6 +9,7 @@ from discord.ext import commands
 
 from farming import Farming
 
+import game_hub as game_hub_module
 from game_hub import (
     GameHub,
     GameResponder,
@@ -286,7 +287,10 @@ def test_refresh_original_prefers_owned_interaction_message_for_ephemeral_hub():
     asyncio.run(scenario())
 
 
-def test_component_hub_action_uses_context_checks_not_hybrid_baton():
+def test_component_hub_action_uses_context_checks_not_hybrid_baton(monkeypatch):
+    # These three pin the framework FALLBACK dispatch; "help" itself is
+    # a registry action now, so empty the registry to reach the fallback.
+    monkeypatch.setattr(game_hub_module, "PANEL_ACTIONS", {})
     class ProbeCog(commands.Cog):
         def __init__(self):
             self.seen_check_context = None
@@ -650,7 +654,10 @@ def test_next_move_acknowledges_before_state_access():
     asyncio.run(scenario())
 
 
-def test_run_command_skips_second_defer_for_preacknowledged_component():
+def test_run_command_skips_second_defer_for_preacknowledged_component(monkeypatch):
+    # These three pin the framework FALLBACK dispatch; "help" itself is
+    # a registry action now, so empty the registry to reach the fallback.
+    monkeypatch.setattr(game_hub_module, "PANEL_ACTIONS", {})
     class Response:
         def is_done(self):
             return True
@@ -696,7 +703,10 @@ def test_run_command_skips_second_defer_for_preacknowledged_component():
     asyncio.run(scenario())
 
 
-def test_hub_command_failure_acknowledges_and_reports_even_when_error_channel_fails():
+def test_hub_command_failure_acknowledges_and_reports_even_when_error_channel_fails(monkeypatch):
+    # These three pin the framework FALLBACK dispatch; "help" itself is
+    # a registry action now, so empty the registry to reach the fallback.
+    monkeypatch.setattr(game_hub_module, "PANEL_ACTIONS", {})
     class ProbeCog(commands.Cog):
         @commands.hybrid_command(name="help")
         async def help_command(self, _ctx):
