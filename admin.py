@@ -25,7 +25,7 @@ class Admin(commands.Cog):
         """Sync slash commands."""
         msg = await ctx.send("⚙️ Syncing commands...")
         try:
-            synced = await self.bot.tree.sync()
+            synced = await self.bot.sync_public_commands()
             await msg.edit(content=f"✅ **Synced {len(synced)} slash commands.**")
         except Exception as exc:
             await msg.edit(content=f"❌ Sync failed: {exc}")

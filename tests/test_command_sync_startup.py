@@ -118,14 +118,22 @@ REMOVED_OR_NEVER_IMPLEMENTED_PUBLIC_PATHS = {
 class FakeTree:
     def __init__(self, commands, *, sync_effects=None):
         self._commands = list(commands)
-        self._sync_effects = list(sync_effects or [self._commands])
+        self._sync_effects = list(sync_effects) if sync_effects is not None else None
         self.sync_calls = 0
 
     def get_commands(self):
         return list(self._commands)
 
+    def remove_command(self, name):
+        self._commands = [c for c in self._commands if c.name != name]
+
+    def add_command(self, command):
+        self._commands.append(command)
+
     async def sync(self):
         self.sync_calls += 1
+        if self._sync_effects is None:
+            return list(self._commands)
         effect = self._sync_effects.pop(0)
         if isinstance(effect, BaseException):
             raise effect
@@ -148,6 +156,22 @@ def test_global_sync_publishes_required_commands_once():
     assert "sesh_setup" not in {command.name for command in synced}
 
 
+def test_global_sync_publishes_only_game_and_survives_reload():
+    tree = FakeTree(command_set("shop", "plant", "sesh"))
+
+    synced = asyncio.run(main.sync_global_commands(tree))
+
+    assert [command.name for command in synced] == ["game"]
+    assert [command.name for command in tree.get_commands()] == ["game"]
+
+    # An extension reload re-registers its commands in the tree; the
+    # next sync must prune them again instead of publishing them.
+    tree.add_command(SimpleNamespace(name="sell"))
+    tree.add_command(SimpleNamespace(name="harvest"))
+    synced = asyncio.run(main.sync_global_commands(tree))
+    assert [command.name for command in synced] == ["game"]
+
+
 def test_global_sync_retries_temporary_discord_http_failure(monkeypatch):
     class FakeHTTPException(Exception):
         pass
@@ -162,7 +186,7 @@ def test_global_sync_retries_temporary_discord_http_failure(monkeypatch):
     commands = command_set("shop")
     tree = FakeTree(
         commands,
-        sync_effects=[FakeHTTPException("temporary"), commands],
+        sync_effects=[FakeHTTPException("temporary"), command_set()],
     )
 
     synced = asyncio.run(main.sync_global_commands(tree))
@@ -174,8 +198,8 @@ def test_global_sync_retries_temporary_discord_http_failure(monkeypatch):
 
 def test_global_sync_rejects_partial_or_unexpected_publication():
     local_commands = command_set("shop", "plant")
-    incomplete_remote = command_set("shop")
-    extra_remote = command_set("shop", "plant", "ghost")
+    incomplete_remote = [SimpleNamespace(name="shop")]
+    extra_remote = command_set("ghost")
 
     with pytest.raises(RuntimeError, match="complete local command tree"):
         asyncio.run(
