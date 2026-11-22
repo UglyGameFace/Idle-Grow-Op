@@ -94,9 +94,9 @@ def test_platform_registry_covers_requested_services_without_arbitrary_links():
 
 
 def test_user_controls_are_private_without_breaking_existing_profile_command():
-    assert 'name="profile-settings"' in SOURCE
+    assert '@panel_action("profile-settings", cog="ProfileSignatures", guild_only=True)' in SOURCE
     assert "ephemeral=True" in SOURCE
-    assert 'name="profile", aliases=["me", "stats"]' in SOCIAL_SOURCE
+    assert '@panel_action("profile", cog="Social")' in SOCIAL_SOURCE
     assert 'self.bot.get_cog("ProfileSignatures")' in SOCIAL_SOURCE
     assert "await signatures.build_full_profile" in SOCIAL_SOURCE
 

@@ -6,7 +6,6 @@ MAIN = (ROOT / "main.py").read_text(encoding="utf-8")
 ONBOARDING = (ROOT / "onboarding.py").read_text(encoding="utf-8")
 FARMING = (ROOT / "farming.py").read_text(encoding="utf-8")
 LAB = (ROOT / "lab.py").read_text(encoding="utf-8")
-QUICK = (ROOT / "quick.py").read_text(encoding="utf-8")
 SETUP = (ROOT / "setup.py").read_text(encoding="utf-8")
 TASKS = (ROOT / "tasks.py").read_text(encoding="utf-8")
 
@@ -14,9 +13,7 @@ TASKS = (ROOT / "tasks.py").read_text(encoding="utf-8")
 def test_onboarding_extension_replaces_the_missing_help_surface():
     assert '"onboarding"' in MAIN
     assert "help_command=None" in MAIN
-    assert 'name="help"' in ONBOARDING
-    assert 'name="start"' in ONBOARDING
-    assert "@app_commands.guild_only()" in ONBOARDING
+    assert '@panel_action("help", cog="Onboarding", guild_only=True)' in ONBOARDING
     assert "await defer(ephemeral=True)" in ONBOARDING
     assert "edit_original_response" in ONBOARDING
     assert "ephemeral=interaction is not None" in ONBOARDING
@@ -66,7 +63,6 @@ def test_high_traffic_starter_messages_use_real_slash_guidance():
     assert "Use: !process" not in LAB
     assert "Use !collect" not in LAB
     assert "Use `!process`" not in LAB
-    assert "`!q`" not in QUICK
     assert '"/idle • Build your empire"' in TASKS
 
 

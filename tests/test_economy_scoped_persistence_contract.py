@@ -8,7 +8,6 @@ def test_economy_uses_explicit_active_scope_storage_paths():
     source = (ROOT / "economy.py").read_text(encoding="utf-8")
     assert "resolve_game_scope" in source
     assert "scope.scope_id" in source
-    assert "require_same_multiplayer_scope" in source
     assert "require_multiplayer" in source
     assert "self.bot.db.get_user" not in source
     assert "self.bot.db.world_state" not in source

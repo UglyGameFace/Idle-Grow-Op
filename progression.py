@@ -122,17 +122,14 @@ class Progression(commands.Cog):
         embed.add_field(name="Streak", value=f"{result['streak']} day(s)", inline=True)
         await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="growdaily", aliases=["daily", "checkin", "claim"])
     @panel_action("growdaily", cog="Progression")
     async def growdaily(self, ctx):
         """Claim the server-local daily grow reward."""
         ctx = GameResponder.from_context(ctx)
         await self._claim_daily(ctx)
 
-    @commands.hybrid_command(name="growquests", aliases=["quests", "dq", "dailyquests"])
     @panel_action("growquests", cog="Progression")
     async def growquests(self, ctx):
-        ctx = GameResponder.from_context(ctx)
         scope, profile = await self._profile(ctx)
         async with self.bot.db.scope_lock(scope.scope_id):
             refreshed = ensure_daily_quests(profile, user_id=ctx.author.id)
@@ -159,10 +156,8 @@ class Progression(commands.Cog):
         )
         await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="growachievements", aliases=["achievements", "achs", "ach"])
     @panel_action("growachievements", cog="Progression")
     async def growachievements(self, ctx):
-        ctx = GameResponder.from_context(ctx)
         scope, profile = await self._profile(ctx)
         async with self.bot.db.scope_lock(scope.scope_id):
             ensure_progression(profile)
@@ -221,7 +216,6 @@ class Progression(commands.Cog):
         )
         await interaction.response.edit_message(content=None, embed=embed, view=view)
 
-    @commands.hybrid_command(name="prestige")
     @panel_action("prestige", cog="Progression")
     async def prestige(self, ctx):
         """Reset your save for a permanent prestige bonus (level 50+)."""
@@ -254,7 +248,6 @@ class Progression(commands.Cog):
         message = await ctx.send(embed=embed, view=view)
         view.message = message
 
-    @commands.hybrid_command(name="season")
     @panel_action("season", cog="Progression")
     async def season(self, ctx):
         """Show the active season, its spotlight strain, and your season goals."""
@@ -298,10 +291,8 @@ class Progression(commands.Cog):
         embed.set_footer(text="Season goals reset every year — a returning season can be earned again.")
         return await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="growlevel", aliases=["level", "lvl", "rank"])
     @panel_action("growlevel", cog="Progression")
     async def growlevel(self, ctx):
-        ctx = GameResponder.from_context(ctx)
         _, profile = await self._profile(ctx)
         level = max(1, int(profile.get("level", 1)))
         xp = max(0, int(profile.get("xp", 0)))

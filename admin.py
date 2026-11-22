@@ -155,5 +155,44 @@ class Admin(commands.Cog):
         await ctx.message.add_reaction("✅")
 
 
+    @commands.command(name="heistset", hidden=True)
+    async def heistset(self, ctx, mode: str = "add"):
+        """Allow or block heists in the current channel (owner tool).
+
+        Relocated from the Crime cog in the panel conversion: channel
+        configuration is an operator surface, not a player action, so
+        it lives with the other owner maintenance commands. Behavior
+        is unchanged from the old /heistset.
+        """
+        guild_id = require_guild_id(ctx)
+        clean_mode = (mode or "list").lower().strip()
+        async with self.bot.db.scope_lock(guild_id):
+            world = await self.bot.db.get_world(guild_id)
+            channels = set(world.get("heist_channels", []))
+            channel_id = int(ctx.channel.id)
+            changed = False
+            if clean_mode in ("add", "allow", "+"):
+                channels.add(channel_id)
+                changed = True
+            elif clean_mode in ("remove", "deny", "-", "del"):
+                channels.discard(channel_id)
+                changed = True
+            if changed:
+                world["heist_channels"] = sorted(channels)
+                self.bot.db.mark_world_dirty(guild_id)
+
+        if clean_mode in ("add", "allow", "+"):
+            await ctx.send(f"✅ Heists allowed in {ctx.channel.mention}")
+        elif clean_mode in ("remove", "deny", "-", "del"):
+            await ctx.send(f"✅ Heists blocked in {ctx.channel.mention}")
+        else:
+            names = []
+            for channel_id in sorted(channels):
+                channel = ctx.guild.get_channel(channel_id)
+                names.append(channel.mention if channel else str(channel_id))
+            message = "🏦 **Heist Channels:** " + ", ".join(names) if names else "✅ Heists allowed everywhere (default)."
+            await ctx.send(message)
+
+
 async def setup(bot):
     await bot.add_cog(Admin(bot))

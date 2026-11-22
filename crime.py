@@ -5,7 +5,6 @@ import time
 import discord
 from discord.ext import commands
 from panel_actions import CooldownSpec, panel_action
-from responder import GameResponder
 
 from crime_integrity import (
     calculate_capped_loss,
@@ -183,10 +182,8 @@ class Crime(commands.Cog):
             ),
         }
 
-    @commands.hybrid_command(name="heist", aliases=["heists"])
     @panel_action("heist", cog="Crime")
     async def heist(self, ctx, mode: str = "solo", arg: str = None):
-        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
@@ -528,11 +525,8 @@ class Crime(commands.Cog):
                 color=0xE74C3C,
             ))
 
-    @commands.hybrid_command(name="steal", aliases=["rob"])
     @panel_action("steal", cog="Crime", cooldown=CooldownSpec(1, 300))
-    @commands.cooldown(1, 300, commands.BucketType.user)
     async def steal(self, ctx, target: discord.Member):
-        ctx = GameResponder.from_context(ctx)
         if target.id == ctx.author.id:
             return await ctx.send("❌ Robbing yourself?")
         guild_id = require_guild_id(ctx)
@@ -599,11 +593,8 @@ class Crime(commands.Cog):
                 f"🚓 **BUSTED!** Fined ${fine:,} and jailed for {self._fmt_time(jail_seconds)}."
             )
 
-    @commands.hybrid_command(name="launder")
     @panel_action("launder", cog="Crime", cooldown=CooldownSpec(1, 30))
-    @commands.cooldown(1, 30, commands.BucketType.user)
     async def launder(self, ctx, amount: str = "all"):
-        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
@@ -648,10 +639,8 @@ class Crime(commands.Cog):
         embed.add_field(name="🔥 Heat", value=f"+5 (Total: {int(user.get('heat', 0))}%)", inline=True)
         await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="heat")
     @panel_action("heat", cog="Crime")
     async def heat(self, ctx):
-        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         user = await self.bot.db.get_profile(scope.scope_id, ctx.author.id)
@@ -668,10 +657,8 @@ class Crime(commands.Cog):
         embed.set_footer(text="Use /launder to clean dirty cash. High heat increases crime risk.")
         await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="heiststats", aliases=["hst"])
     @panel_action("heiststats", cog="Crime")
     async def heiststats(self, ctx, member: discord.Member = None):
-        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         target = member or ctx.author
         scope = await resolve_game_scope(self.bot.db, guild_id, target.id)
@@ -684,10 +671,8 @@ class Crime(commands.Cog):
         embed.add_field(name="Payouts", value=f"${stats.get('heist_profit', 0):,}", inline=False)
         await ctx.send(embed=embed)
 
-    @commands.hybrid_command(name="topheists", aliases=["lbheists"])
     @panel_action("topheists", cog="Crime")
     async def topheists(self, ctx):
-        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         try:
@@ -706,38 +691,6 @@ class Crime(commands.Cog):
             description="\n".join(lines) or "None",
             color=0xF1C40F,
         ))
-
-    @commands.hybrid_command(name="heistset", aliases=["heistsetchannel"])
-    @commands.has_permissions(manage_guild=True)
-    async def heistset(self, ctx, mode: str = "add"):
-        guild_id = require_guild_id(ctx)
-        clean_mode = (mode or "list").lower().strip()
-        async with self.bot.db.scope_lock(guild_id):
-            world = await self.bot.db.get_world(guild_id)
-            channels = set(world.get("heist_channels", []))
-            channel_id = int(ctx.channel.id)
-            changed = False
-            if clean_mode in ("add", "allow", "+"):
-                channels.add(channel_id)
-                changed = True
-            elif clean_mode in ("remove", "deny", "-", "del"):
-                channels.discard(channel_id)
-                changed = True
-            if changed:
-                world["heist_channels"] = sorted(channels)
-                self.bot.db.mark_world_dirty(guild_id)
-
-        if clean_mode in ("add", "allow", "+"):
-            await ctx.send(f"✅ Heists allowed in {ctx.channel.mention}")
-        elif clean_mode in ("remove", "deny", "-", "del"):
-            await ctx.send(f"✅ Heists blocked in {ctx.channel.mention}")
-        else:
-            names = []
-            for channel_id in sorted(channels):
-                channel = ctx.guild.get_channel(channel_id)
-                names.append(channel.mention if channel else str(channel_id))
-            message = "🏦 **Heist Channels:** " + ", ".join(names) if names else "✅ Heists allowed everywhere (default)."
-            await ctx.send(message)
 
 
 async def setup(bot):

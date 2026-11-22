@@ -1449,16 +1449,6 @@ class GameHub(commands.Cog):
         """Open the private all-in-one player command center."""
         await self._send_hub_from_context(ctx)
 
-    @commands.hybrid_command(name="menu")
-    async def menu(self, ctx):
-        """Open the same player command center as /idle."""
-        await self._send_hub_from_context(ctx)
-
-    @commands.hybrid_command(name="play")
-    async def play(self, ctx):
-        """Open the same player command center as /idle."""
-        await self._send_hub_from_context(ctx)
-
 
 async def setup(bot):
     await bot.add_cog(GameHub(bot))

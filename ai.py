@@ -296,11 +296,6 @@ class AI(commands.Cog):
         )
         raise failure
 
-    @commands.hybrid_command(name="chat", aliases=["ask", "plug", "yo"])
-    @commands.dynamic_cooldown(
-        lambda _ctx: commands.Cooldown(1, AI_COOLDOWN_SECONDS),
-        commands.BucketType.user,
-    )
     @panel_action("chat", cog="AI", cooldown=CooldownSpec(1, AI_COOLDOWN_SECONDS))
     async def chat(self, ctx: commands.Context, *, message: str) -> None:
         """Ask the optional Idle Grow AI assistant for game help."""

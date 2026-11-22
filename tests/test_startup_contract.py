@@ -16,7 +16,6 @@ EXPECTED_EXTENSIONS = {
     "notification_preferences",
     "onboarding",
     "progression",
-    "quick",
     "profile_signatures",
     "sesh",
     "setup",
@@ -109,11 +108,6 @@ def test_admin_reload_uses_root_extension_names():
     assert 'reload_extension(f"cogs.' not in source
 
 
-def test_profile_does_not_reuse_the_plant_short_alias():
-    source = (ROOT / "social.py").read_text(encoding="utf-8")
-
-    assert 'name="profile", aliases=["me", "stats"]' in source
-    assert 'name="profile", aliases=["p"' not in source
 
 
 def test_background_loops_use_native_cog_lifecycle_without_startup_guards():
@@ -148,3 +142,14 @@ def test_online_banner_uses_verified_database_backend_not_hardcoded_supabase():
     main_source = (ROOT / "main.py").read_text(encoding="utf-8")
     assert 'logger.info("Database: verified guild-scoped Supabase")' not in main_source
     assert "database_backend_label(bot.db.backend)" in main_source
+
+
+def test_gameplay_cogs_declare_no_command_aliases():
+    # The alias-collision class of bug (profile reusing plant's short
+    # alias) died with deregistration: panel actions have no aliases,
+    # so no gameplay cog source may declare any.
+    for module in ("farming", "lab", "economy", "crime", "gambling", "social",
+                   "sesh", "progression", "onboarding", "profile_signatures",
+                   "world_modes", "ai", "automation", "setup"):
+        text = (ROOT / f"{module}.py").read_text(encoding="utf-8")
+        assert "aliases=[" not in text, module

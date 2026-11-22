@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import Any
 
 import discord
-from discord import app_commands
 from discord.ext import commands
 
 from world_modes import GameScope, resolve_game_scope
@@ -307,34 +306,10 @@ class NotificationPreferencesCog(commands.Cog):
             inline=False,
         )
         embed.set_footer(
-            text="This private panel expires after 5 minutes. Run /notifications anytime."
+            text="This private panel expires after 5 minutes. Reopen it anytime from /idle."
         )
         return embed
 
-    @app_commands.command(
-        name="notifications",
-        description="Manage your private Idle Grow readiness alerts",
-    )
-    @app_commands.guild_only()
-    async def notifications(self, interaction: discord.Interaction) -> None:
-        guild_id = interaction.guild_id
-        if guild_id is None:
-            await interaction.response.send_message(
-                "❌ Notifications can only be configured inside a server.",
-                ephemeral=True,
-            )
-            return
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        scope, preferences = await self.get_state(guild_id, interaction.user.id)
-        view = NotificationPreferencesView(
-            self,
-            interaction.user.id,
-            guild_id,
-        )
-        view.message = await interaction.edit_original_response(
-            embed=self.build_panel(scope, preferences),
-            view=view,
-        )
 
 
 async def setup(bot: commands.Bot) -> None:

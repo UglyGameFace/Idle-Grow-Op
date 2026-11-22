@@ -5,10 +5,8 @@ from dataclasses import dataclass
 from typing import Any
 
 import discord
-from discord import app_commands
 from discord.ext import commands
 from panel_actions import panel_action
-from responder import GameResponder
 
 from plant_lifecycle import plant_is_ready
 from game_data import (
@@ -76,7 +74,6 @@ def _ready_plant_count(profile: dict[str, Any], world: dict[str, Any], now: floa
         if isinstance(plant, dict)
         and plant_is_ready(profile, world, plant, now=now)
     )
-
 
 
 def _completed_batch_count(profile: dict[str, Any], now: float) -> int:
@@ -507,33 +504,9 @@ class Onboarding(commands.Cog):
             ephemeral=interaction is not None,
         )
 
-    @commands.hybrid_command(
-        name="start",
-        aliases=["guide", "tutorial"],
-        description="Show your next useful Idle Grow action",
-    )
-    @app_commands.guild_only()
-    @commands.guild_only()
-    async def start(self, ctx: commands.Context) -> None:
-        interaction = getattr(ctx, "interaction", None)
-        defer = getattr(ctx, "defer", None)
-        if interaction is not None and callable(defer) and not interaction.response.is_done():
-            await defer(ephemeral=True)
-        await self._send_guide(
-            ctx,
-            await self.build_start_embed(ctx.guild.id, ctx.author.id),
-        )
 
-    @commands.hybrid_command(
-        name="help",
-        aliases=["commands"],
-        description="Show the Idle Grow command guide",
-    )
-    @app_commands.guild_only()
-    @commands.guild_only()
     @panel_action("help", cog="Onboarding", guild_only=True)
     async def help(self, ctx: commands.Context) -> None:
-        ctx = GameResponder.from_context(ctx)
         await self._send_guide(ctx, self.build_help_embed())
 
 

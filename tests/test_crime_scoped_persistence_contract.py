@@ -25,7 +25,7 @@ def test_crime_sessions_and_rankings_are_active_scope_isolated():
 
 def test_heist_channel_configuration_remains_real_guild_scoped():
     source = (ROOT / "crime.py").read_text(encoding="utf-8")
-    block = source.split('name="heistset"', 1)[1]
+    block = (ROOT / "admin.py").read_text(encoding="utf-8").split('name="heistset"', 1)[1]
     assert "await self.bot.db.get_world(guild_id)" in block
     assert "self.bot.db.mark_world_dirty(guild_id)" in block
 

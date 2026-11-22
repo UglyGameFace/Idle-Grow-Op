@@ -9,8 +9,8 @@ CONFIG_SOURCE = (ROOT / "guild_config.py").read_text(encoding="utf-8")
 
 
 def test_setup_is_public_manage_server_ui_without_channel_ids():
-    assert '@commands.hybrid_command(name="setup"' in SETUP_SOURCE
-    assert "@app_commands.default_permissions(manage_guild=True)" in SETUP_SOURCE
+    assert '@panel_action("setup", cog="Setup", guild_only=True)' in SETUP_SOURCE
+    assert "_can_manage_guild(ctx.author)" in SETUP_SOURCE
     assert "Manage Server" in SETUP_SOURCE
     assert "discord.ui.ChannelSelect" in SETUP_SOURCE
     assert "discord.ChannelType.text" in SETUP_SOURCE

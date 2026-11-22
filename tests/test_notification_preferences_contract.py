@@ -13,8 +13,10 @@ MIGRATION = (ROOT / "migrations/001_guild_scoped_persistence.sql").read_text(
 
 def test_notification_extension_is_canonical_and_private():
     assert '"notification_preferences"' in MAIN
-    assert 'name="notifications"' in MODULE
-    assert "@app_commands.guild_only()" in MODULE
+    # No slash entry of its own anymore: the hub Settings page opens
+    # this cog's preferences view directly.
+    assert "app_commands.command" not in MODULE
+    assert "NotificationPreferencesView" in MODULE
     assert "ephemeral=True" in MODULE
     assert "resolve_game_scope" in MODULE
     assert "scope.scope_id" in MODULE

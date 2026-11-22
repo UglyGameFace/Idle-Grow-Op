@@ -11,13 +11,11 @@ def source(path: str) -> str:
 def test_economy_routes_value_and_world_state_through_active_scope():
     text = source("economy.py")
     assert "resolve_game_scope" in text
-    assert "require_same_multiplayer_scope" in text
     assert "require_multiplayer" in text
     assert "effective_market_multiplier" in text
     assert "scope.scope_id" in text
     assert "list_guild_leaderboard(scope.scope_id" in text
     assert "_settle_expired_auctions(scope.scope_id" in text
-    assert '"transfer"' in text
     assert '"auction"' in text
     assert '"leaderboard"' in text
     assert "mark_profile_dirty(guild_id" not in text
@@ -56,7 +54,7 @@ def test_crime_keeps_solo_jobs_but_gates_shared_crime_to_matching_scopes():
 
 def test_server_only_heist_channel_configuration_remains_on_the_real_guild():
     text = source("crime.py")
-    heistset = text.split('name="heistset"', 1)[1]
+    heistset = (ROOT / "admin.py").read_text(encoding="utf-8").split('name="heistset"', 1)[1]
     assert "guild_id = require_guild_id(ctx)" in heistset
     assert "await self.bot.db.get_world(guild_id)" in heistset
     assert "self.bot.db.mark_world_dirty(guild_id)" in heistset

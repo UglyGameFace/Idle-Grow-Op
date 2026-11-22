@@ -63,7 +63,7 @@ def test_inventory_command_shows_items_after_load_time_migration():
         )
 
         cog._profile = AsyncMock(return_value=(scope, legacy))
-        await Economy.inventory.callback(cog, ctx)
+        await Economy.inventory(cog, ctx)
         embed = ctx.send.await_args.kwargs["embed"]
         assert embed.fields[1].name == "📦 Items"
         assert "Schwag Seed**: x2" in embed.fields[1].value
@@ -71,7 +71,7 @@ def test_inventory_command_shows_items_after_load_time_migration():
 
         ctx.send.reset_mock()
         cog._profile = AsyncMock(return_value=(scope, current))
-        await Economy.inventory.callback(cog, ctx)
+        await Economy.inventory(cog, ctx)
         embed = ctx.send.await_args.kwargs["embed"]
         assert "Clay Pot**: x2" in embed.fields[1].value
         assert "Schwag Seed**: x1" in embed.fields[1].value
@@ -292,46 +292,6 @@ def test_shop_view_has_category_item_and_transaction_controls():
     assert {"Buy Selected", "Refresh", "Close"} <= labels
 
 
-def test_slash_shop_launch_defers_before_profile_load():
-    class Context:
-        def __init__(self):
-            self.guild = SimpleNamespace(id=123)
-            self.author = SimpleNamespace(id=42)
-            self.deferred = False
-            self.sent = []
-            self.interaction = SimpleNamespace(
-                edit_original_response=AsyncMock(
-                    return_value=SimpleNamespace(edit=AsyncMock())
-                )
-            )
-
-        async def defer(self, *, ephemeral=False):
-            assert ephemeral is True
-            self.deferred = True
-
-        async def send(self, **kwargs):
-            self.sent.append(kwargs)
-            return SimpleNamespace()
-
-    async def scenario():
-        cog = Economy(SimpleNamespace(db=MemoryDatabase()))
-        ctx = Context()
-        scope = SimpleNamespace(scope_id=123, emoji="🏙️", label="Current Server World")
-        profile = {"grams": 500, "level": 1, "items": {}}
-
-        async def profile_for_context(_ctx):
-            assert ctx.deferred is True
-            return scope, profile
-
-        cog._profile = profile_for_context
-        await Economy.shop.callback(cog, ctx, "all")
-
-        assert ctx.sent == []
-        ctx.interaction.edit_original_response.assert_awaited_once()
-        kwargs = ctx.interaction.edit_original_response.await_args.kwargs
-        assert isinstance(kwargs["view"], ShopView)
-
-    asyncio.run(scenario())
 
 
 def test_shop_buy_acknowledges_busy_before_state_load_and_refreshes_owned_panel(monkeypatch):

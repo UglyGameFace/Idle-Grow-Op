@@ -223,7 +223,7 @@ def test_world_mode_command_through_hub_handles_non_choice_none_view(monkeypatch
             followup=SimpleNamespace(send=send),
         )
         ctx = GameResponder(bot, interaction, WorldModes.world_mode)
-        await WorldModes.world_mode.callback(WorldModes(bot), ctx)
+        await WorldModes.world_mode(WorldModes(bot), ctx)
 
         database.get_world.assert_awaited_once_with(123)
         assert len(delivered) == 1
@@ -477,21 +477,6 @@ def test_onboarding_game_launch_defers_component_before_loading_state():
     asyncio.run(scenario())
 
 
-def test_game_menu_and_play_launchers_delegate_to_one_hub_path():
-    async def scenario():
-        cog = GameHub(SimpleNamespace())
-        ctx = SimpleNamespace()
-        shared = AsyncMock()
-        cog._send_hub_from_context = shared
-
-        await GameHub.game.callback(cog, ctx)
-        await GameHub.menu.callback(cog, ctx)
-        await GameHub.play.callback(cog, ctx)
-
-        assert shared.await_count == 3
-        assert all(call.args == (ctx,) for call in shared.await_args_list)
-
-    asyncio.run(scenario())
 
 
 def test_hub_refresh_defers_before_state_load_and_edits_owned_panel():
@@ -1590,5 +1575,21 @@ def test_game_hub_timeout_disables_visible_controls_and_edits_message():
 
         assert all(item.disabled for item in view.children)
         assert message.edits == [{"view": view}]
+
+    asyncio.run(scenario())
+
+
+def test_idle_is_the_only_hub_launcher():
+    async def scenario():
+        cog = GameHub(SimpleNamespace())
+        ctx = SimpleNamespace()
+        shared = AsyncMock()
+        cog._send_hub_from_context = shared
+
+        await GameHub.game.callback(cog, ctx)
+        assert shared.await_count == 1
+        # menu/play were retired in the conversion: /idle is it.
+        assert not hasattr(GameHub, "menu")
+        assert not hasattr(GameHub, "play")
 
     asyncio.run(scenario())

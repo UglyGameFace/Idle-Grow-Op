@@ -150,16 +150,16 @@ def test_automation_command_toggles_setting():
                 sent.append(message)
                 return SimpleNamespace(id=999)
 
-        await Automation.automation.callback(cog, Ctx(), "off")
+        await Automation.automation(cog, Ctx(), "off")
         assert profile["settings"]["automation_enabled"] is False
         assert "OFF" in sent[-1]
         assert database.dirty == [(123, 42)]
 
-        await Automation.automation.callback(cog, Ctx(), "on")
+        await Automation.automation(cog, Ctx(), "on")
         assert profile["settings"]["automation_enabled"] is True
         assert "ON" in sent[-1]
 
-        await Automation.automation.callback(cog, Ctx(), "status")
+        await Automation.automation(cog, Ctx(), "status")
         assert "working" in sent[-1]
 
     asyncio.run(scenario())
@@ -181,7 +181,7 @@ def test_automation_command_refuses_toggle_without_crew():
                 sent.append(message)
                 return SimpleNamespace(id=999)
 
-        await Automation.automation.callback(cog, Ctx(), "on")
+        await Automation.automation(cog, Ctx(), "on")
         assert "don't own" in sent[-1]
         assert database.dirty == []
 

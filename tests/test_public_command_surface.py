@@ -14,7 +14,6 @@ PUBLIC_GAMEPLAY_MODULES = (
     "notification_preferences.py",
     "onboarding.py",
     "progression.py",
-    "quick.py",
     "profile_signatures.py",
     "sesh.py",
     "setup.py",

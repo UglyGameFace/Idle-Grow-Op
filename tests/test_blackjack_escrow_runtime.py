@@ -141,7 +141,7 @@ def test_blackjack_message_send_failure_refunds_reserved_wager(monkeypatch):
         monkeypatch.setattr(gambling_module.time, "time", lambda: 100.0)
 
         with pytest.raises(RuntimeError, match="simulated Discord send failure"):
-            await Gambling.blackjack.callback(cog, ctx, bet="200")
+            await Gambling.blackjack(cog, ctx, bet="200")
 
         assert profile["grams"] == 1_000
         assert CASINO_ESCROW_KEY not in profile
