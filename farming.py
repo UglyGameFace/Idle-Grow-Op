@@ -269,6 +269,7 @@ class Farming(commands.Cog):
     @commands.hybrid_command(name="strains", aliases=["seeds"])
     async def strains(self, ctx):
         """List available strains."""
+        ctx = GameResponder.from_context(ctx)
         require_guild_id(ctx)
         embed = discord.Embed(title="🧬 Strain Database", color=discord.Color.purple())
         sorted_strains = sorted(GROWTH_CYCLES.items(), key=lambda item: item[1]["level_req"])

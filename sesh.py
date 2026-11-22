@@ -12,6 +12,7 @@ from typing import Any
 import aiohttp
 import discord
 from discord.ext import commands
+from responder import GameResponder
 
 from persistence_context import GuildContextRequired, require_guild_id
 from progression_core import credit_xp
@@ -1027,7 +1028,7 @@ class Sesh(commands.Cog):
         if not bool(config.get(SESH_ENABLED_KEY, False)):
             await ctx.send(
                 "ℹ️ Sesh is an optional Idle Grow community feature and is "
-                "disabled for this server. A server manager can enable it in `/setup`."
+                "disabled for this server. A server manager can enable it in the Server Setup panel (`/game` → Settings → Server Setup)."
             )
             return
 
@@ -1035,7 +1036,7 @@ class Sesh(commands.Cog):
         if not voice:
             await ctx.send(
                 "❌ Join an allowed Sesh voice room, or ask a server manager "
-                "to choose specific rooms or enable **All Voice Rooms** in `/setup`."
+                "to choose specific rooms or enable **All Voice Rooms** in Server Setup (`/game` → Settings)."
             )
             return
 
@@ -1117,6 +1118,7 @@ class Sesh(commands.Cog):
         *,
         note: str | None = None,
     ) -> None:
+        ctx = GameResponder.from_context(ctx)
         await self._start_session(ctx, "SESH", note)
 
     @commands.hybrid_command(name="movie")
@@ -1126,6 +1128,7 @@ class Sesh(commands.Cog):
         *,
         note: str | None = None,
     ) -> None:
+        ctx = GameResponder.from_context(ctx)
         await self._start_session(ctx, "MOVIE", note)
 
     @commands.hybrid_command(name="karaoke")
@@ -1135,6 +1138,7 @@ class Sesh(commands.Cog):
         *,
         note: str | None = None,
     ) -> None:
+        ctx = GameResponder.from_context(ctx)
         await self._start_session(ctx, "KARAOKE", note)
 
     @commands.hybrid_command(
@@ -1186,7 +1190,7 @@ class Sesh(commands.Cog):
     async def seshconfig(self, ctx: commands.Context) -> None:
         _, config = await self._guild_config(ctx.guild.id)
         await ctx.send(
-            "Use `/setup` for the Discord-native Sesh controls.\n"
+            "Use Server Setup (`/game` → Settings) for the Discord-native Sesh controls.\n"
             f"Enabled: **{bool(config.get(SESH_ENABLED_KEY, False))}** | "
             f"All VCs: **{bool(config.get(ALLOW_ALL_VOICE_ROOMS_KEY, False))}** | "
             f"Selected VCs: **{len(config.get(VOICE_CHANNELS_KEY, []))}** | "

@@ -8,6 +8,7 @@ from typing import Any
 import aiohttp
 from discord.ext import commands
 
+from responder import GameResponder
 from persistence_context import GuildContextRequired, require_guild_id
 
 
@@ -301,6 +302,7 @@ class AI(commands.Cog):
     )
     async def chat(self, ctx: commands.Context, *, message: str) -> None:
         """Ask the optional Idle Grow AI assistant for game help."""
+        ctx = GameResponder.from_context(ctx)
         try:
             guild_id = require_guild_id(ctx)
         except GuildContextRequired as exc:

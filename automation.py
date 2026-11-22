@@ -15,6 +15,7 @@ from typing import Any
 
 from discord.ext import commands
 
+from responder import GameResponder
 from economy_integrity import calculate_harvest_outcome, merge_concentrate_quality, require_positive_amount
 from game_data import CONCENTRATE_TYPES, GROWTH_CYCLES
 from persistence_context import GuildContextRequired, require_guild_id
@@ -177,6 +178,7 @@ class Automation(commands.Cog):
     @commands.hybrid_command(name="automation")
     async def automation(self, ctx, mode: str = "status"):
         """Check or toggle your Grow Crew automation (on/off/status)."""
+        ctx = GameResponder.from_context(ctx)
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
         action = str(mode or "status").strip().lower()

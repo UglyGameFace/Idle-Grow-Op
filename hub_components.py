@@ -355,6 +355,27 @@ class HubProcessModal(HubActionModal):
         )
 
 
+class HubChatModal(HubActionModal):
+    def __init__(self, view: "GameHubView") -> None:
+        super().__init__(title="Ask the Plug")
+        self.hub_view = view
+        self.message_input = discord.ui.TextInput(
+            label="Your question",
+            placeholder="Ask about strains, the market, the lab, anything in the game",
+            style=discord.TextStyle.paragraph,
+            max_length=1000,
+        )
+        self.add_item(self.message_input)
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        message = str(self.message_input.value).strip()
+        if not message:
+            return await interaction.response.send_message(
+                "❌ Ask something first.", ephemeral=True
+            )
+        await self.hub_view.run_command(interaction, "chat", message=message)
+
+
 class HubCrewCreateModal(HubActionModal):
     def __init__(self, view: "GameHubView") -> None:
         super().__init__(title="Create Crew")

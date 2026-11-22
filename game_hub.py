@@ -16,6 +16,7 @@ from hub_components import (
     HubBidModal,
     HubCasinoBetModal,
     HubCasinoGameSelect,
+    HubChatModal,
     HubConcentrateSelect,
     HubCrewCreateModal,
     HubCrewDepositModal,
@@ -314,6 +315,7 @@ class GameHubView(discord.ui.View):
             )
             self.add_action("status", "Garden", "🪴", row=3)
             self.add_action("shop_seeds", "Seed Shop", "🛒", row=3)
+            self.add_action("strains", "Strain Database", "🧬", row=3)
         elif self.page == "inventory":
             self.add_action("inventory", "Inventory", "🎒", row=1)
             self.add_action(
@@ -387,6 +389,13 @@ class GameHubView(discord.ui.View):
                 row=2,
                 disabled=completed_batches <= 0,
             )
+            self.add_action(
+                "sellconc_all",
+                "Sell Concentrates",
+                "💵",
+                row=2,
+                style=discord.ButtonStyle.success,
+            )
             self.add_action("shop_equipment", "Equipment Shop", "🛒", row=2)
         elif self.page == "crime":
             self.add_item(
@@ -437,6 +446,7 @@ class GameHubView(discord.ui.View):
             self.add_action("level", "Level & XP", "📈", row=1)
             self.add_action("prestige", "Prestige", "⭐", row=2)
             self.add_action("season", "Season", "🗓️", row=2)
+            self.add_action("automation", "Grow Crew", "🤖", row=2)
         elif self.page == "social":
             if not scope.multiplayer:
                 self.add_action("profile", "Profile", "👤", row=1)
@@ -468,6 +478,16 @@ class GameHubView(discord.ui.View):
                 self.add_action("profile", "Profile", "👤", row=1)
                 self.add_action("leaderboard", "Leaderboard", "🏆", row=1)
                 self.add_action("district", "District", "🏙️", row=1)
+            self.add_action("sesh", "Start Sesh", "🍻", row=3)
+            self.add_action("movie", "Movie Night", "🎬", row=3)
+            self.add_action("karaoke", "Karaoke", "🎤", row=3)
+            self.add_action(
+                "chat_modal",
+                "Ask the Plug",
+                "💬",
+                row=3,
+                style=discord.ButtonStyle.primary,
+            )
         elif self.page == "casino":
             self.add_item(HubCasinoGameSelect(self))
             self.add_action(
@@ -483,6 +503,7 @@ class GameHubView(discord.ui.View):
         elif self.page == "settings":
             self.add_action("notifications", "Notifications", "📟", row=1)
             self.add_action("world-mode", "World Mode", "🌍", row=1)
+            self.add_action("setup", "Server Setup", "🛠️", row=1)
             self.add_action("profile-settings", "Profile & Privacy", "🪪", row=1)
             self.add_action("help", "Help", "❓", row=1)
         else:
@@ -830,6 +851,20 @@ class GameHubView(discord.ui.View):
                 amount="all",
                 strain_name=None,
             )
+        if action == "sellconc_all":
+            return await self.run_command(interaction, "sellconc", amount="all")
+        if action == "automation":
+            _scope, profile, _world = await self.state()
+            settings = profile.get("settings")
+            enabled = not (
+                isinstance(settings, dict)
+                and settings.get("automation_enabled") is False
+            )
+            return await self.run_command(
+                interaction, "automation", mode="off" if enabled else "on"
+            )
+        if action == "chat_modal":
+            return await interaction.response.send_modal(HubChatModal(self))
 
         command_name = {
             "harvest": "harvest",
@@ -861,6 +896,11 @@ class GameHubView(discord.ui.View):
             "world-mode": "world-mode",
             "profile-settings": "profile-settings",
             "help": "help",
+            "strains": "strains",
+            "setup": "setup",
+            "sesh": "sesh",
+            "movie": "movie",
+            "karaoke": "karaoke",
         }.get(action)
         if command_name is None:
             return await interaction.response.send_message(
@@ -1268,7 +1308,7 @@ class GameHub(commands.Cog):
             )
             embed.add_field(
                 name="Play from this panel",
-                value="Use the section menu and buttons below. Slash commands remain available, but you should not need to memorize them.",
+                value="Use the section menu and buttons below — this panel is the whole game. `/game` is the only command there is.",
                 inline=False,
             )
 
