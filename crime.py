@@ -25,6 +25,8 @@ from world_modes import (
 )
 
 
+STEAL_COOLDOWN = 5 * 60
+LAUNDER_COOLDOWN = 30
 HEIST_SOLO_COOLDOWN = 30 * 60
 HEIST_CREW_COOLDOWN = 60 * 60
 HEIST_RAID_COOLDOWN = 2 * 60 * 60
@@ -79,6 +81,16 @@ class Crime(commands.Cog):
         if has_item(user, "lawyer"):
             duration = int(duration * 0.75)
         return duration
+
+    def _persisted_cooldown_left(self, user: dict, key: str, duration: int) -> int:
+        """Seconds left on a cooldown stored as a profile timestamp.
+
+        Unlike the panel CooldownGuard (in-memory, reset by every
+        restart), a persisted ``last_*_at`` timestamp survives deploys,
+        so it is the authoritative enforcement for steal and launder.
+        """
+        last = float(user.get(key, 0) or 0)
+        return max(0, int(last + duration - self._now()))
 
     @staticmethod
     def _get_user_cooldown(user: dict, key: str) -> float:
@@ -525,7 +537,7 @@ class Crime(commands.Cog):
                 color=0xE74C3C,
             ))
 
-    @panel_action("steal", cog="Crime", cooldown=CooldownSpec(1, 300))
+    @panel_action("steal", cog="Crime", cooldown=CooldownSpec(1, STEAL_COOLDOWN))
     async def steal(self, ctx, target: discord.Member):
         if target.id == ctx.author.id:
             return await ctx.send("❌ Robbing yourself?")
@@ -542,6 +554,11 @@ class Crime(commands.Cog):
 
         steal_error = None
         async with self.bot.db.scope_lock(scope.scope_id):
+            remaining = self._persisted_cooldown_left(
+                robber, "last_steal_at", STEAL_COOLDOWN
+            )
+            if remaining > 0:
+                steal_error = f"⏳ Steal cooldown: **{self._fmt_time(remaining)}**"
             victim = await self.bot.db.get_profile(scope.scope_id, target.id)
             chance = 0.50
             if has_item(victim, "dog") or has_item(victim, "guard dog"):
@@ -554,7 +571,9 @@ class Crime(commands.Cog):
                 chance += 0.10
             chance = max(0.05, min(0.90, chance))
 
-            if random.random() < chance:
+            if steal_error is not None:
+                pass  # Persisted cooldown still running; no attempt is made.
+            elif random.random() < chance:
                 wallet = max(0, int(victim.get("grams", 0)))
                 try:
                     amount = calculate_robbery_transfer(wallet, random.uniform(0.05, 0.20))
@@ -580,6 +599,7 @@ class Crime(commands.Cog):
                 amount = 0
                 success = False
             if steal_error is None:
+                robber["last_steal_at"] = self._now()
                 add_progress(robber, "steal", 1, user_id=ctx.author.id)
                 check_achievements(robber)
                 self.bot.db.mark_profile_dirty(scope.scope_id, ctx.author.id)
@@ -593,7 +613,7 @@ class Crime(commands.Cog):
                 f"🚓 **BUSTED!** Fined ${fine:,} and jailed for {self._fmt_time(jail_seconds)}."
             )
 
-    @panel_action("launder", cog="Crime", cooldown=CooldownSpec(1, 30))
+    @panel_action("launder", cog="Crime", cooldown=CooldownSpec(1, LAUNDER_COOLDOWN))
     async def launder(self, ctx, amount: str = "all"):
         guild_id = require_guild_id(ctx)
         scope = await resolve_game_scope(self.bot.db, guild_id, ctx.author.id)
@@ -603,7 +623,12 @@ class Crime(commands.Cog):
         async with self.bot.db.scope_lock(scope.scope_id):
             dirty = max(0, int(user.get("dirty_cash", 0) or 0))
             heat = max(0, int(user.get("heat", 0) or 0))
-            if dirty <= 0:
+            remaining = self._persisted_cooldown_left(
+                user, "last_launder_at", LAUNDER_COOLDOWN
+            )
+            if remaining > 0:
+                launder_error = f"⏳ Launder cooldown: **{self._fmt_time(remaining)}**"
+            elif dirty <= 0:
                 ctx.reset_cooldown()
                 launder_error = "❌ You have no **Dirty Cash** to launder."
             elif heat >= 90:
@@ -618,6 +643,7 @@ class Crime(commands.Cog):
                     ctx.reset_cooldown()
                     launder_error = f"❌ {error}."
                 else:
+                    user["last_launder_at"] = self._now()
                     user["dirty_cash"] = dirty - outcome.dirty_spent
                     user["grams"] = max(0, int(user.get("grams", 0))) + outcome.clean_received
                     add_heat(user, 5)
