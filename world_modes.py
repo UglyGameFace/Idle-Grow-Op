@@ -592,11 +592,16 @@ class ConfirmWorldPolicyView(discord.ui.View):
 
     @discord.ui.button(label="Confirm Change", emoji="✅", style=discord.ButtonStyle.success)
     async def confirm(self, interaction: discord.Interaction, _button: discord.ui.Button) -> None:
+        # Defer first: the policy write and card invalidation below are
+        # database/API work and must not sit inside the interaction
+        # response window. The result is applied with
+        # edit_original_response afterwards.
+        await interaction.response.defer()
         await set_server_policy(self.cog.bot.db, self.guild_id, self.policy)
         signatures = self.cog.bot.get_cog("ProfileSignatures")
         if signatures is not None and hasattr(signatures, "invalidate_guild_cards"):
             await signatures.invalidate_guild_cards(interaction.guild)
-        await interaction.response.edit_message(
+        await interaction.edit_original_response(
             embed=await build_server_mode_embed(self.cog.bot.db, interaction.guild),
             view=ServerWorldModeView(self.cog, self.owner_id, self.guild_id),
         )

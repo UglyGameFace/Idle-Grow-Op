@@ -766,6 +766,11 @@ class Sesh(commands.Cog):
             [person for person in people if person.id != member.id]
         )
         reward = min(5, SESH_XP_MAX_PER_USER - state.total_awarded)
+        # Defer first: the success path resolves the game scope and loads
+        # the profile under the scope lock — database work that must not
+        # sit inside the interaction response window. The result is sent
+        # as a followup below.
+        await interaction.response.defer()
         if reward:
             scope = await resolve_game_scope(
                 self.bot.db, session.guild_id, member.id
@@ -781,7 +786,7 @@ class Sesh(commands.Cog):
         state.rotation_awarded += 1
         state.last_rotation_at = now
 
-        await interaction.response.send_message(
+        await interaction.followup.send(
             f"💨 **{member.display_name}** passes to "
             f"**{next_member.display_name}**! (+{reward} XP)"
         )
@@ -831,9 +836,14 @@ class Sesh(commands.Cog):
         interaction: discord.Interaction,
         key: tuple[int, int],
     ) -> None:
+        # Defer first: this path reads the guild config, calls the
+        # Discord API to create a channel, and persists state — none of
+        # it may sit inside the interaction response window. All replies
+        # below are followups.
+        await interaction.response.defer(ephemeral=True)
         session = self._sesh_sessions.get(key)
         if not session:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "❌ This Sesh ended.",
                 ephemeral=True,
             )
@@ -841,7 +851,7 @@ class Sesh(commands.Cog):
 
         _, config = await self._guild_config(interaction.guild.id)
         if not bool(config.get(SESH_ENABLED_KEY, False)):
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "❌ Optional Sesh features are disabled for this server.",
                 ephemeral=True,
             )
@@ -851,7 +861,7 @@ class Sesh(commands.Cog):
             int(config.get(PRIVATE_CATEGORY_ID_KEY) or 0)
         )
         if not isinstance(category, discord.CategoryChannel):
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "❌ Configure an optional private Sesh category first.",
                 ephemeral=True,
             )
@@ -859,7 +869,7 @@ class Sesh(commands.Cog):
 
         bot_member = interaction.guild.me
         if bot_member is None or not bot_member.guild_permissions.manage_channels:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "❌ I need **Manage Channels** to create and clean up private rooms.",
                 ephemeral=True,
             )
@@ -894,7 +904,7 @@ class Sesh(commands.Cog):
                 reason=f"Temporary Idle Grow Sesh room for {interaction.user}",
             )
         except (discord.Forbidden, discord.HTTPException) as exc:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 f"❌ Could not create room: `{exc}`",
                 ephemeral=True,
             )
@@ -908,7 +918,7 @@ class Sesh(commands.Cog):
                 channel,
                 reason="Temporary Sesh activation failed",
             )
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "❌ Could not activate that room.",
                 ephemeral=True,
             )
@@ -923,7 +933,7 @@ class Sesh(commands.Cog):
             name=f"sesh-private-cleanup-{interaction.guild.id}-{channel.id}",
         )
         self._private_cleanup_tasks[new_key] = task
-        await interaction.response.send_message(
+        await interaction.followup.send(
             f"✅ Private room created and set active: {channel.mention}",
             ephemeral=True,
         )

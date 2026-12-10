@@ -122,6 +122,10 @@ class MemoryDatabase:
 class FakeResponse:
     def __init__(self):
         self.edits = []
+        self.deferred = False
+
+    async def defer(self, **kwargs):
+        self.deferred = True
 
     async def edit_message(self, **kwargs):
         self.edits.append(kwargs)
@@ -156,8 +160,18 @@ def test_prestige_command_and_confirm_flow():
         view = sent[0]["view"]
         assert isinstance(view.children[0], discord.ui.Button)
 
-        interaction = SimpleNamespace(user=SimpleNamespace(id=42), response=FakeResponse())
+        response = FakeResponse()
+
+        async def edit_original_response(**kwargs):
+            response.edits.append(kwargs)
+
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=response,
+            edit_original_response=edit_original_response,
+        )
         await cog._apply_prestige(interaction, view)
+        assert response.deferred is True
 
         assert profile["prestige"] == 2
         # The fresh save starts at level 1 with $500, then the ⭐ Reborn
@@ -167,7 +181,7 @@ def test_prestige_command_and_confirm_flow():
         assert profile["grams"] == 500 + 25_000
         assert "first_prestige" in profile["achievements"]
         assert database.dirty == [(123, 42)]
-        edit = interaction.response.edits[-1]
+        edit = response.edits[-1]
         assert "Prestige 2" in edit["embed"].description
 
     run(scenario())
