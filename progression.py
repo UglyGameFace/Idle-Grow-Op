@@ -113,6 +113,14 @@ class Progression(commands.Cog):
                 check_achievements(profile)
                 self.bot.db.mark_profile_dirty(scope.scope_id, ctx.author.id)
 
+        if result["ok"]:
+            # A claim is high-value state: flush now instead of leaving it
+            # inside the periodic flush window, where an unclean exit
+            # would resurrect the unclaimed daily.
+            flush = getattr(self.bot.db, "flush", None)
+            if callable(flush):
+                await flush()
+
         if result["already"]:
             return await ctx.send("⏳ You already claimed today's grow reward.")
 

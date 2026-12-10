@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import platform
+import signal
 import traceback
 
 import discord
@@ -394,12 +395,38 @@ async def load_extensions() -> None:
         raise RuntimeError(f"Required game extensions failed to load: {', '.join(failures)}")
 
 
+def install_shutdown_signal_handlers(bot, loop=None) -> tuple[str, ...]:
+    """Close the bot gracefully when the platform stops the process.
+
+    A deploy sends SIGTERM; with no handler the process can die before
+    main()'s finally block runs, and the final persistence flush in
+    ScopedDatabaseManager.close() never happens — up to a flush interval
+    of claims, bids and balances rolls back. Routing the signal into
+    bot.close() unwinds bot.start() normally so the finally runs.
+    """
+    loop = loop or asyncio.get_running_loop()
+    registered = []
+
+    def _request_close(signame: str) -> None:
+        logger.info("Received %s — closing the bot so pending writes flush", signame)
+        loop.create_task(bot.close())
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            loop.add_signal_handler(sig, _request_close, sig.name)
+        except (NotImplementedError, RuntimeError):
+            continue
+        registered.append(sig.name)
+    return tuple(registered)
+
+
 async def main() -> None:
     if not TOKEN:
         raise RuntimeError("DISCORD_TOKEN is missing from the environment")
 
     database = await build_scoped_database()
     bot.db = database
+    install_shutdown_signal_handlers(bot)
     try:
         async with bot:
             await load_extensions()

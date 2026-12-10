@@ -1054,6 +1054,12 @@ class Economy(commands.Cog):
                 self.bot.db.mark_world_dirty(scope.scope_id)
         if bid_error:
             return await ctx.send(bid_error)
+        # A placed bid moves cash immediately: flush now instead of
+        # leaving it inside the periodic flush window, where an unclean
+        # exit would roll the bid (and the refunded outbid) back.
+        flush = getattr(self.bot.db, "flush", None)
+        if callable(flush):
+            await flush()
         if bought_out:
             await ctx.send(f"🔨 **BOOM!** You bought out the item for ${valid_bid:,}!")
         else:
