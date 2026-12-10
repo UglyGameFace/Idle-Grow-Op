@@ -893,6 +893,10 @@ class GameHubView(discord.ui.View):
         if action == "sellconc_all":
             return await self.run_command(interaction, "sellconc", amount="all")
         if action == "automation":
+            # Defer first: the state load below is a database round-trip
+            # and must not sit inside the interaction response window.
+            if not interaction.response.is_done():
+                await interaction.response.defer(ephemeral=True, thinking=True)
             _scope, profile, _world = await self.state()
             settings = profile.get("settings")
             enabled = not (

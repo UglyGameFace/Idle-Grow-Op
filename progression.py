@@ -194,6 +194,10 @@ class Progression(commands.Cog):
         await ctx.send(embed=embed)
 
     async def _apply_prestige(self, interaction: discord.Interaction, view: PrestigeConfirmView) -> None:
+        # Defer first: the profile read and reset below are database work
+        # and must not sit inside the interaction response window. The
+        # result is applied with edit_original_response afterwards.
+        await interaction.response.defer()
         new_prestige = None
         refusal = None
         async with self.bot.db.scope_lock(view.scope_id):
@@ -209,7 +213,7 @@ class Progression(commands.Cog):
             child.disabled = True
         view.stop()
         if refusal is not None:
-            await interaction.response.edit_message(content=refusal, embed=None, view=view)
+            await interaction.edit_original_response(content=refusal, embed=None, view=view)
             return
         bonus = int(round((prestige_multiplier({"prestige": new_prestige}) - 1) * 100))
         embed = discord.Embed(
@@ -222,7 +226,7 @@ class Progression(commands.Cog):
             ),
             color=discord.Color.purple(),
         )
-        await interaction.response.edit_message(content=None, embed=embed, view=view)
+        await interaction.edit_original_response(content=None, embed=embed, view=view)
 
     @panel_action("prestige", cog="Progression")
     async def prestige(self, ctx):
