@@ -1037,6 +1037,23 @@ def test_crime_page_uses_user_picker_and_only_enables_robbery_after_selection():
     view.rebuild(scope(), profile, {})
     assert _button(view, "Rob Selected").disabled is False
 
+    # The rebuilt picker must carry the picked player as its default value,
+    # or Discord renders it empty and the selection looks deselected.
+    picker = next(
+        item for item in view.children if isinstance(item, HubStealTargetSelect)
+    )
+    assert [(value.id, value.type.value) for value in picker.default_values] == [
+        (77, "user")
+    ]
+
+    view.selected_steal_target = None
+    view.rebuild(scope(), profile, {})
+    picker = next(
+        item for item in view.children if isinstance(item, HubStealTargetSelect)
+    )
+    assert picker.default_values == []
+    assert _button(view, "Rob Selected").disabled is True
+
 
 def test_home_page_exposes_next_move_navigation_button():
     profile = {

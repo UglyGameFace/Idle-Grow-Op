@@ -480,12 +480,27 @@ class HubCrewWithdrawModal(HubActionModal):
 
 class HubStealTargetSelect(discord.ui.UserSelect):
     def __init__(self, view: "GameHubView", *, disabled: bool = False) -> None:
+        # The panel rebuilds this picker on every refresh. Without the
+        # already-picked player passed back as a default value, Discord
+        # renders the rebuilt picker empty, so the selection looks
+        # deselected even though the view still holds the target.
+        default_values = []
+        target = getattr(view, "selected_steal_target", None)
+        target_id = getattr(target, "id", None)
+        if target_id:
+            default_values = [
+                discord.SelectDefaultValue(
+                    id=int(target_id),
+                    type=discord.SelectDefaultValueType.user,
+                )
+            ]
         super().__init__(
             placeholder="Choose a player to rob…",
             min_values=1,
             max_values=1,
             row=1,
             disabled=disabled,
+            default_values=default_values,
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
