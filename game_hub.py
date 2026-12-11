@@ -1165,13 +1165,17 @@ class GameHub(commands.Cog):
         now = time.time()
         raw_last_login = profile.get("last_login")
         last_login = float(raw_last_login) if isinstance(raw_last_login, (int, float)) else 0.0
-        away = now - last_login if last_login > 0 else 0.0
+        # A corrupt/future last_login would make `away` negative, and a
+        # negative away also fails the re-stamp condition below, so the
+        # bad value would persist forever (finding D13). Clamp the away
+        # time at 0 and always re-stamp a future stamp back to now.
+        away = max(0.0, now - last_login) if last_login > 0 else 0.0
         summary = (
             _welcome_back_summary(profile, world, now=now, away_seconds=away)
             if away >= WELCOME_BACK_MIN_AWAY_SECONDS
             else None
         )
-        if away >= 60 or last_login <= 0:
+        if away >= 60 or last_login <= 0 or last_login > now:
             async with self.bot.db.scope_lock(scope.scope_id):
                 profile["last_login"] = now
                 self.bot.db.mark_profile_dirty(scope.scope_id, int(user_id))
