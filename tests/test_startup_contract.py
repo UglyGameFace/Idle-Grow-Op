@@ -120,7 +120,10 @@ def test_background_loops_use_native_cog_lifecycle_without_startup_guards():
     assert "self.notification_check.start()" in cog_load_block
     assert "self.status_cycle.start()" in cog_load_block
     assert "async def on_ready" not in source
-    assert ".is_running()" not in source
+    # Startup must never gate on is_running(); the one sanctioned use is
+    # the status_cycle supervisor reporting dead loops (audit D8).
+    assert ".is_running()" not in init_block
+    assert ".is_running()" not in cog_load_block
     assert "await self.bot.wait_until_ready()" in source
 
 

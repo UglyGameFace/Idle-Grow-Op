@@ -429,6 +429,13 @@ class Tasks(commands.Cog):
     async def before_game_cycle(self):
         await self.bot.wait_until_ready()
 
+    @game_cycle.error
+    async def game_cycle_error(self, error: Exception) -> None:
+        # A loop only reaches its error handler when it has terminated —
+        # its body can no longer report its own result, so report here.
+        logger.error("game_cycle loop terminated: %s", error)
+        await self._note_loop_result("game_cycle", False)
+
     @tasks.loop(minutes=2)
     async def notification_check(self):
         """Check active local saves and the shared Open World once each."""
@@ -516,7 +523,6 @@ class Tasks(commands.Cog):
                 if pending is None:
                     continue
                 plant_indexes, batch_indexes = pending
-                target = await self.bot.fetch_user(resolved_user_id)
                 notifications = []
                 if plant_indexes:
                     notifications.append(f"🌿 **{len(plant_indexes)} Plants** are ready!")
@@ -527,13 +533,29 @@ class Tasks(commands.Cog):
                     if resolved_scope_id == OPEN_WORLD_SCOPE_ID
                     else guild.name
                 )
-                await target.send(
-                    embed=discord.Embed(
-                        title=f"📟 Pager Alert — {world_name}",
-                        description="\n".join(notifications),
-                        color=discord.Color.green(),
+                try:
+                    target = await self.bot.fetch_user(resolved_user_id)
+                    await target.send(
+                        embed=discord.Embed(
+                            title=f"📟 Pager Alert — {world_name}",
+                            description="\n".join(notifications),
+                            color=discord.Color.green(),
+                        )
                     )
-                )
+                except discord.Forbidden:
+                    # The player's DMs are closed, so this page can never
+                    # land. Fall through to the flag commit below anyway:
+                    # marking the work as notified takes the player out of
+                    # the candidate query instead of re-fetching and
+                    # re-DMing them every two minutes forever. Other
+                    # Discord errors keep the old behaviour — the outer
+                    # handler skips the commit and the page is retried.
+                    logger.info(
+                        "Pager DM blocked (DMs closed) scope %s user %s; "
+                        "marking the pending work as notified",
+                        resolved_scope_id,
+                        resolved_user_id,
+                    )
                 await self._commit_notification_flags(
                     resolved_scope_id,
                     resolved_user_id,
@@ -664,9 +686,18 @@ class Tasks(commands.Cog):
     async def before_notification_check(self):
         await self.bot.wait_until_ready()
 
+    @notification_check.error
+    async def notification_check_error(self, error: Exception) -> None:
+        logger.error("notification_check loop terminated: %s", error)
+        await self._note_loop_result("notification_check", False)
+
     @tasks.loop(minutes=5)
     async def status_cycle(self):
         """Rotate status without exposing one server's private world state."""
+        try:
+            await self._supervise_loops()
+        except Exception:
+            logger.exception("Loop supervision check failed")
         try:
             await self._status_cycle_once()
         except Exception:
@@ -674,6 +705,25 @@ class Tasks(commands.Cog):
             await self._note_loop_result("status_cycle", False)
         else:
             await self._note_loop_result("status_cycle", True)
+
+    async def _supervise_loops(self) -> None:
+        """Report any scheduled loop that is no longer running.
+
+        Loop bodies record their own results, and a terminated loop's
+        error handler records its death — this catches the remaining
+        silent cases (a start failure, an accidental cancel) within one
+        status cycle. Reporting only: nothing restarts a loop here.
+        """
+        loops = {
+            "game_cycle": self.game_cycle,
+            "notification_check": self.notification_check,
+            "status_cycle": self.status_cycle,
+            "data_snapshot": self.data_snapshot,
+        }
+        for name, loop in loops.items():
+            if not loop.is_running():
+                logger.error("Scheduled loop %s is not running", name)
+                await self._note_loop_result(name, False)
 
     @tasks.loop(hours=168)
     async def data_snapshot(self):
@@ -707,6 +757,20 @@ class Tasks(commands.Cog):
     @status_cycle.before_loop
     async def before_status_cycle(self):
         await self.bot.wait_until_ready()
+
+    @status_cycle.error
+    async def status_cycle_error(self, error: Exception) -> None:
+        logger.error("status_cycle loop terminated: %s", error)
+        await self._note_loop_result("status_cycle", False)
+
+    @data_snapshot.before_loop
+    async def before_data_snapshot(self):
+        await self.bot.wait_until_ready()
+
+    @data_snapshot.error
+    async def data_snapshot_error(self, error: Exception) -> None:
+        logger.error("data_snapshot loop terminated: %s", error)
+        await self._note_loop_result("data_snapshot", False)
 
 
 async def setup(bot):
