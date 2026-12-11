@@ -34,6 +34,21 @@ from world_modes import (
 MAJOR_MARKET_CHANGE = 0.20
 MARKET_CHANGE_EPSILON = 1e-9
 
+# World cycle catch-up (audit D13): the game_cycle loop visits every
+# 15 minutes and each world records its last advance in
+# ``last_cycle_at``. A visit applies the cycles the world missed while
+# the bot was down, clamped to WORLD_CATCH_UP_MAX_STEPS (24 hours of
+# cycles) so a long outage cannot walk prices/weather arbitrarily far
+# in a single boot.
+WORLD_CYCLE_INTERVAL_SECONDS = 15 * 60
+WORLD_CATCH_UP_MAX_STEPS = 96
+# A world that advanced less than this long ago sits the visit out:
+# the loop also fires once immediately at boot, and a restart landing
+# just after a scheduled cycle must not advance the world twice (the
+# 2026-11-21 double announcement). The catch-up computation below
+# subsumes this guard — inside the window the world is owed 0 steps.
+WORLD_CYCLE_GUARD_SECONDS = 12 * 60
+
 logger = logging.getLogger(__name__)
 
 
@@ -360,24 +375,69 @@ class Tasks(commands.Cog):
             logger.warning("World announcement failed for scope %s: %s", guild.id, exc)
 
     @staticmethod
-    def _advance_world(world: dict) -> bool:
-        now = time.time()
-        # Cadence guard: the cycle loop also fires once immediately at
-        # boot, so a restart landing just after a scheduled cycle would
-        # otherwise advance the world twice in ~2 minutes — double price
-        # steps, a rerolled weather, and two announcements. A world that
-        # advanced less than 12 minutes ago (the cycle is 15) sits this
-        # visit out; the stamp persists with the world record.
+    def _catch_up_steps(last_cycle: float, now: float) -> int:
+        """World steps owed for the time since the last advance (D13).
+
+        One step per elapsed 15-minute cycle, clamped to
+        WORLD_CATCH_UP_MAX_STEPS (24 hours of cycles). A world with no
+        stamp advances once and initialises it; a stamp in the future
+        (clock skew/corruption) advances once and the caller re-stamps
+        to ``now``, repairing it. Inside the cadence-guard window the
+        world is owed 0 steps, so a restart landing just after a
+        scheduled cycle cannot advance it twice.
+        """
+        if last_cycle <= 0:
+            return 1
+        elapsed = now - last_cycle
+        if elapsed < 0:
+            return 1
+        if elapsed < WORLD_CYCLE_GUARD_SECONDS:
+            return 0
+        return min(
+            WORLD_CATCH_UP_MAX_STEPS,
+            max(1, int(elapsed // WORLD_CYCLE_INTERVAL_SECONDS)),
+        )
+
+    @staticmethod
+    def _advance_world(world: dict, now: float | None = None) -> bool:
+        """Apply the world steps owed since ``last_cycle_at`` (D13).
+
+        The world used to advance exactly one step per cycle visit no
+        matter how long the bot had been down, so a week offline was
+        indistinguishable from 15 minutes. A visit now applies the
+        clamped catch-up count from :meth:`_catch_up_steps` and
+        re-stamps ``last_cycle_at`` to ``now``. Player progress needs
+        no catch-up (planting is timestamp-based); the cap exists so
+        the price/weather random walk cannot drift arbitrarily far in
+        one boot. Every step mutates the in-memory world only — the
+        caller marks it dirty once, so a catch-up persists in a
+        single write, never one write per step.
+        """
+        if now is None:
+            now = time.time()
         last_cycle = float(world.get("last_cycle_at", 0) or 0)
-        if now - last_cycle < 12 * 60:
+        steps = Tasks._catch_up_steps(last_cycle, now)
+        if steps <= 0:
             return False
+        for index in range(steps):
+            # Intermediate steps run at their virtual cycle times so
+            # event expiries elapse as they would have live; the
+            # final step runs at the real now.
+            if index == steps - 1:
+                step_now = now
+            else:
+                step_now = last_cycle + (index + 1) * WORLD_CYCLE_INTERVAL_SECONDS
+            Tasks._advance_world_step(world, step_now)
         world["last_cycle_at"] = now
-        changed = True
+        return True
+
+    @staticmethod
+    def _advance_world_step(world: dict, now: float) -> None:
+        """One world step at ``now``: season, event, weather, prices."""
         active = season_at()
         season_key = active[1] if active is not None else ""
         if world.get("season_key") != season_key:
             world["season_key"] = season_key
-            changed = True
         current_event = world.get("event")
 
         if current_event:
@@ -386,9 +446,8 @@ class Tasks(commands.Cog):
                 world["event"] = None
                 world["last_event"] = now
                 world["market_multiplier"] = 1.0
-                changed = True
             else:
-                return changed
+                return
 
         if random.random() < 0.05:
             event_id = random.choice(list(SPECIAL_EVENTS.keys()))
@@ -400,7 +459,7 @@ class Tasks(commands.Cog):
             }
             if event_data["effect"] == "market_multiplier":
                 world["market_multiplier"] = float(event_data["multiplier"])
-            return True
+            return
 
         weather_names = list(WEATHER_TYPES.keys())
         weights = [40] + [10] * (len(weather_names) - 1)
@@ -423,7 +482,6 @@ class Tasks(commands.Cog):
         history.append({"t": int(now), "m": round(new_multiplier, 2)})
         if len(history) > 24:
             del history[:-24]
-        return True
 
     @game_cycle.before_loop
     async def before_game_cycle(self):
