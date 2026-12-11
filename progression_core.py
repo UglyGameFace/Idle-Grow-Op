@@ -12,6 +12,7 @@ import time
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from economy_integrity import percentage_of, round_half_up
 from progression_data import ACHIEVEMENTS, DAILY_QUEST_TEMPLATES
 
 NY_TZ = ZoneInfo("America/New_York")
@@ -135,8 +136,8 @@ def ensure_daily_quests(profile: dict, *, user_id: int | None = None) -> bool:
                 "event": item.event,
                 "target": max(1, target),
                 "progress": 0,
-                "reward_cash": int((300 + level * 35) * difficulty),
-                "reward_xp": int((40 + level * 6) * difficulty),
+                "reward_cash": round_half_up((300 + level * 35) * difficulty),
+                "reward_xp": round_half_up((40 + level * 6) * difficulty),
                 "completed": False,
             }
         )
@@ -155,8 +156,8 @@ def _completion_bonus(profile: dict) -> dict | None:
     total_cash = sum(_integer(item.get("reward_cash")) for item in quests)
     total_xp = sum(_integer(item.get("reward_xp")) for item in quests)
     bonus = {
-        "bonus_cash": max(250, int(total_cash * 0.25)),
-        "bonus_xp": max(150, int(total_xp * 0.25)),
+        "bonus_cash": max(250, percentage_of(total_cash, 0.25)),
+        "bonus_xp": max(150, percentage_of(total_xp, 0.25)),
     }
     profile["grams"] = _integer(profile.get("grams")) + bonus["bonus_cash"]
     credit_xp(profile, bonus["bonus_xp"])
@@ -321,8 +322,8 @@ def claim_daily(
     streak = max(1, _integer(profile.get("daily_streak"), 1))
     multiplier = 1.0 + min(1.0, streak / 30.0) * 0.60
     reward_multiplier = max(0.0, float(reward_multiplier))
-    cash = int((400 + level * 45) * multiplier * reward_multiplier)
-    xp = int((80 + level * 8) * multiplier * reward_multiplier)
+    cash = round_half_up((400 + level * 45) * multiplier * reward_multiplier)
+    xp = round_half_up((80 + level * 8) * multiplier * reward_multiplier)
     profile["grams"] = _integer(profile.get("grams")) + cash
     credit_xp(profile, xp)
     stats = profile.setdefault("stats", {})

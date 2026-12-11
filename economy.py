@@ -11,6 +11,7 @@ from seasons import season_at, spotlight_multiplier
 
 from economy_integrity import (
     concentrate_unit_value,
+    round_half_up,
     stock_input_value,
     pot_upgrade_capacity,
     require_positive_amount,
@@ -870,7 +871,7 @@ class Economy(commands.Cog):
                     base_value = max(0, int(GROWTH_CYCLES.get(name, {"base_value": 10}).get("base_value", 10)))
                     unit_price = max(
                         0,
-                        int(
+                        round_half_up(
                             base_value
                             * market_multiplier
                             * strain_price_multiplier(world, name)

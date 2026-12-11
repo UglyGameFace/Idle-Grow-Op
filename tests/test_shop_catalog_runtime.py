@@ -46,7 +46,9 @@ def test_pager_applies_exact_twenty_percent_daily_multiplier(monkeypatch):
     result = claim_daily(profile, user_id=1, reward_multiplier=1.20)
 
     assert result["cash"] == int((400 + 5 * 45) * 1.02 * 1.20)
-    assert result["xp"] == int((80 + 5 * 8) * 1.02 * 1.20)
+    # Daily XP is 120 * 1.02 * 1.20 = 146.88: credits round half-up
+    # since finding D15, so 147 rather than the truncated 146.
+    assert result["xp"] == 147
 
 
 def test_pager_is_wired_into_the_public_daily_command():

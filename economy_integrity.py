@@ -1,4 +1,5 @@
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
+from decimal import ROUND_HALF_UP, Decimal
 from math import ceil, sqrt
 from typing import Any
 
@@ -16,6 +17,14 @@ def calculate_crew_power(levels: Iterable[int]) -> float:
     return sqrt(sum(level * level for level in values)) / 10.0
 
 
+# The largest amount any validated flow may name. Live balances top out
+# in the tens of millions; this bound sits ~5 orders of magnitude above
+# that while staying far below the int64 range the persistence layer
+# casts into, so an absurd typed amount is rejected here instead of
+# failing (or overflowing) at flush time (finding D15).
+MAX_AMOUNT = 1_000_000_000_000
+
+
 def require_positive_amount(value: Any, *, minimum: int = 1) -> int:
     """Return a validated positive integer amount."""
     if isinstance(value, bool):
@@ -30,7 +39,33 @@ def require_positive_amount(value: Any, *, minimum: int = 1) -> int:
         raise ValueError("amount must be an integer")
     if amount < minimum:
         raise ValueError(f"amount must be at least {minimum}")
+    if amount > MAX_AMOUNT:
+        raise ValueError(f"amount must be at most {MAX_AMOUNT:,}")
     return amount
+
+
+def round_half_up(value: float) -> int:
+    """Round a computed money value to an integer, halves rounding up.
+
+    Replaces ``int(...)`` truncation at credit time, which destroyed the
+    fractional part of every float-priced payout (finding D15). The
+    value goes through ``str()`` so the decimal shown is the decimal
+    rounded, with no binary float residue.
+    """
+    return int(Decimal(str(value)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def percentage_of(amount: Any, rate: float) -> int:
+    """``amount * rate`` as an integer, rounded half-up.
+
+    The single helper for percentage credits/fees (launder fee, robbery
+    fraction, crew bank cut, raid shares, quest bonuses): the rate is
+    converted through ``str()`` so 0.85 means exactly 85/100, and the
+    result is rounded half-up deterministically instead of truncated.
+    """
+    base = max(0, int(amount))
+    result = Decimal(base) * Decimal(str(rate))
+    return int(result.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 CONCENTRATE_BASE_VALUE = 50
@@ -151,7 +186,7 @@ def concentrate_unit_value(
         base = CONCENTRATE_BASE_VALUE * mult
     return max(
         0,
-        int(
+        round_half_up(
             base
             * max(0.0, float(market_multiplier))
             * max(0.0, float(district_multiplier))
