@@ -72,7 +72,20 @@ class CooldownGuard:
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
-        self._windows: dict[tuple, tuple[float, int]] = {}
+        # key -> (window_start, tokens used, window length). The window
+        # length rides along so acquire() can sweep expired windows for
+        # every action, not just the one being acquired (finding D11:
+        # these dicts previously only ever shrank on explicit reset()).
+        self._windows: dict[tuple, tuple[float, int, float]] = {}
+
+    def _sweep_expired(self, now: float) -> None:
+        expired = [
+            key
+            for key, (window_start, _used, per) in self._windows.items()
+            if now - window_start >= per
+        ]
+        for key in expired:
+            del self._windows[key]
 
     @staticmethod
     def _key(
@@ -104,12 +117,12 @@ class CooldownGuard:
             action, spec, user_id=user_id, guild_id=guild_id, channel_id=channel_id
         )
         now = self._clock()
-        window_start, used = self._windows.get(key, (now, 0))
-        if now - window_start >= spec.per:
-            window_start, used = now, 0
+        self._sweep_expired(now)
+        entry = self._windows.get(key)
+        window_start, used = (now, 0) if entry is None else entry[:2]
         if used >= spec.rate:
             raise ActionOnCooldown(spec.per - (now - window_start))
-        self._windows[key] = (window_start, used + 1)
+        self._windows[key] = (window_start, used + 1, spec.per)
 
     def reset(
         self,

@@ -105,6 +105,25 @@ class ScopedRecordStore:
     def cached_keys(self) -> frozenset[str]:
         return frozenset(self._cache)
 
+    def live_lock_owners(self) -> tuple[frozenset[int], frozenset[int]]:
+        """(scope ids, user ids) referenced by at least one cached record.
+
+        Used to prune per-scope/per-account lock registries: a lock is
+        only prunable once no cached record references its owner.
+        """
+        scopes: set[int] = set()
+        users: set[int] = set()
+        for cache_key in self._cache:
+            try:
+                key = parse_cache_key(cache_key)
+            except ValueError:
+                continue
+            if key.guild_id is not None:
+                scopes.add(int(key.guild_id))
+            if key.user_id is not None:
+                users.add(int(key.user_id))
+        return frozenset(scopes), frozenset(users)
+
     @property
     def dirty_keys(self) -> frozenset[str]:
         return frozenset(self._dirty)

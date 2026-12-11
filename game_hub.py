@@ -1122,10 +1122,19 @@ def _welcome_back_summary(profile: dict, world: dict, *, now: float, away_second
     return f"You were away for **{_format_away(away_seconds)}**.\n" + "\n".join(parts)
 
 
+# Panel locks idle longer than this are swept: panel views time out at
+# 600s, and an unlocked idle lock carries no state — panel_lock()
+# recreates it on demand. Matches the record cache's idle TTL.
+PANEL_LOCK_IDLE_SECONDS = 900.0
+PANEL_LOCK_SWEEP_INTERVAL_SECONDS = 60.0
+
+
 class GameHub(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
         self._panel_locks: dict[tuple[int, int], asyncio.Lock] = {}
+        self._panel_lock_seen: dict[tuple[int, int], float] = {}
+        self._panel_lock_swept_at = 0.0
 
     def panel_lock(self, guild_id: int, owner_id: int) -> asyncio.Lock:
         """The single-flight action lock for one player's panel.
@@ -1135,10 +1144,39 @@ class GameHub(commands.Cog):
         with any live view for the same panel.
         """
         key = (int(guild_id), int(owner_id))
+        now = time.monotonic()
+        self._panel_lock_seen[key] = now
+        if now - self._panel_lock_swept_at >= PANEL_LOCK_SWEEP_INTERVAL_SECONDS:
+            self._panel_lock_swept_at = now
+            self.sweep_idle_panel_locks(now=now)
         lock = self._panel_locks.get(key)
         if lock is None:
             lock = self._panel_locks[key] = asyncio.Lock()
         return lock
+
+    def sweep_idle_panel_locks(
+        self,
+        *,
+        now: float | None = None,
+        max_idle_seconds: float = PANEL_LOCK_IDLE_SECONDS,
+    ) -> tuple[tuple[int, int], ...]:
+        """Drop panel locks idle past the TTL (audit finding D11).
+
+        Held locks are never dropped. An evicted lock is recreated by
+        the next panel_lock() call for that panel, so eviction is safe
+        for panels that come back later.
+        """
+        moment = time.monotonic() if now is None else now
+        evicted: list[tuple[int, int]] = []
+        for key, lock in list(self._panel_locks.items()):
+            if lock.locked():
+                continue
+            if moment - self._panel_lock_seen.get(key, 0.0) <= max_idle_seconds:
+                continue
+            del self._panel_locks[key]
+            self._panel_lock_seen.pop(key, None)
+            evicted.append(key)
+        return tuple(evicted)
 
     async def cog_check(self, ctx) -> bool:
         try:

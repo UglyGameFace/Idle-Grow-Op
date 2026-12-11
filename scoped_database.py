@@ -246,6 +246,32 @@ class ScopedDatabaseManager:
 
         return self._account_locks.setdefault(int(user_id), asyncio.Lock())
 
+    def prune_idle_locks(self) -> tuple[int, int]:
+        """Drop lock entries whose records have left the cache.
+
+        Scope/account locks are created on demand and previously lived
+        for the whole process (audit finding D11). A lock is pruned only
+        when no cached record references its scope/account anymore —
+        i.e. it leaves together with the cache records it guarded — and
+        it is not currently held. Returns (scope locks, account locks)
+        pruned.
+        """
+        live_scopes, live_users = self.store.live_lock_owners()
+
+        pruned_scopes = 0
+        for scope_id in list(self._scope_locks):
+            lock = self._scope_locks[scope_id]
+            if scope_id not in live_scopes and not lock.locked():
+                del self._scope_locks[scope_id]
+                pruned_scopes += 1
+        pruned_accounts = 0
+        for user_id in list(self._account_locks):
+            lock = self._account_locks[user_id]
+            if user_id not in live_users and not lock.locked():
+                del self._account_locks[user_id]
+                pruned_accounts += 1
+        return pruned_scopes, pruned_accounts
+
     @asynccontextmanager
     async def locked_scopes(self, *scope_ids: Any):
         """Hold several scope locks at once, acquired in sorted order."""
@@ -481,3 +507,7 @@ class ScopedDatabaseManager:
                 )
             except Exception:
                 logger.exception("Scoped persistence cache eviction failed")
+            try:
+                self.prune_idle_locks()
+            except Exception:
+                logger.exception("Scoped persistence lock pruning failed")
