@@ -1,6 +1,62 @@
 from __future__ import annotations
 
+import re
 from typing import Any
+
+
+# Persistent hub panel routing (audit finding B1).
+#
+# Every hub component carries a stable custom_id that encodes the panel's
+# guild and owner plus the component kind (and the action for buttons):
+#
+#     gh1:<guild_id>:<owner_id>:<kind>
+#     gh1:<guild_id>:<owner_id>:act:<action>
+#
+# The live GameHubView dispatches presses on panels it still tracks. After
+# a bot restart no view is tracked, and the DynamicItem classes registered
+# at startup (hub_components) match these ids by template, rehydrate a
+# fresh view for exactly that guild+owner, and run the same handlers.
+# Worst case length is ~68 characters, inside Discord's 100-char limit.
+HUB_CUSTOM_ID_PREFIX = "gh1"
+
+_HUB_ID_PARTS = r"(?P<guild>\d+):(?P<owner>\d+)"
+
+
+def hub_custom_id(guild_id: int, owner_id: int, kind: str, action: str | None = None) -> str:
+    base = f"{HUB_CUSTOM_ID_PREFIX}:{int(guild_id)}:{int(owner_id)}"
+    if kind == "act":
+        return f"{base}:act:{action}"
+    return f"{base}:{kind}"
+
+
+def hub_custom_id_template(kind: str) -> str:
+    """Regex template for one component kind, for DynamicItem registration."""
+    if kind == "act":
+        return rf"{HUB_CUSTOM_ID_PREFIX}:{_HUB_ID_PARTS}:act:(?P<action>[a-z0-9_-]+)"
+    return rf"{HUB_CUSTOM_ID_PREFIX}:{_HUB_ID_PARTS}:{kind}"
+
+
+_HUB_CUSTOM_ID_RE = re.compile(
+    rf"{HUB_CUSTOM_ID_PREFIX}:(?P<guild>\d+):(?P<owner>\d+):"
+    rf"(?P<kind>page|seed|qty|conc|steal|casino|act)"
+    rf"(?::(?P<action>[a-z0-9_-]+))?"
+)
+
+
+def parse_hub_custom_id(custom_id: str | None) -> tuple[int, int, str, str | None] | None:
+    """Parse a hub custom_id into (guild_id, owner_id, kind, action)."""
+    if not custom_id:
+        return None
+    match = _HUB_CUSTOM_ID_RE.fullmatch(custom_id)
+    if match is None:
+        return None
+    kind = match["kind"]
+    action = match["action"]
+    if kind == "act" and not action:
+        return None
+    if kind != "act" and action is not None:
+        return None
+    return int(match["guild"]), int(match["owner"]), kind, action
 
 
 HUB_PAGES = (

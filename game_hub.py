@@ -10,6 +10,7 @@ from discord.ext import commands
 
 from economy import ShopView
 from hub_components import (
+    HUB_DYNAMIC_ITEM_TYPES,
     HubActionButton,
     HubActionModal,
     HubAuctionListModal,
@@ -42,6 +43,7 @@ from hub_shared import (
     _keno_bet_token,
     _positive_int,
     _sum_mapping,
+    hub_custom_id,
 )
 from notification_preferences import NotificationPreferencesView
 from onboarding import choose_onboarding_step
@@ -115,7 +117,15 @@ class GameHubView(discord.ui.View):
         self.selected_steal_target = None
         self.selected_casino_game: str | None = None
         self.message = None
-        self._action_lock = asyncio.Lock()
+        # One action lock per panel (guild + owner), shared by the live
+        # view and any view rehydrated by the persistent dispatch path
+        # after a restart, so the single-flight guarantee survives both.
+        panel_lock = getattr(cog, "panel_lock", None)
+        self._action_lock = (
+            panel_lock(self.guild_id, self.owner_id)
+            if callable(panel_lock)
+            else asyncio.Lock()
+        )
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id or interaction.guild_id != self.guild_id:
@@ -242,6 +252,7 @@ class GameHubView(discord.ui.View):
                 emoji=emoji,
                 row=row,
                 style=style,
+                custom_id=hub_custom_id(self.guild_id, self.owner_id, "act", action),
                 disabled=disabled,
             )
         )
@@ -562,7 +573,21 @@ class GameHubView(discord.ui.View):
         # slash response. Component interactions also expose interaction.message,
         # but discord.py treats that as a normal channel Message; editing it uses
         # the channel-message endpoint and Discord returns 10008 for ephemerals.
-        message = self.message or interaction.message
+        message = self.message
+        if message is None:
+            # A view rehydrated by the persistent dispatch path (finding B1)
+            # never saw the original response; fetch it through this press's
+            # own interaction so the edit still uses the webhook endpoint.
+            original_response = getattr(interaction, "original_response", None)
+            if asyncio.iscoroutinefunction(original_response):
+                try:
+                    message = await original_response()
+                except discord.HTTPException:
+                    message = None
+            if message is not None:
+                self.message = message
+        if message is None:
+            message = interaction.message
         if message is not None:
             edited = await message.edit(
                 embed=self.cog.build_embed(
@@ -1032,6 +1057,20 @@ def _welcome_back_summary(profile: dict, world: dict, *, now: float, away_second
 class GameHub(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
+        self._panel_locks: dict[tuple[int, int], asyncio.Lock] = {}
+
+    def panel_lock(self, guild_id: int, owner_id: int) -> asyncio.Lock:
+        """The single-flight action lock for one player's panel.
+
+        Keyed by (guild, owner) rather than held by one view instance, so
+        a view rehydrated after a restart (finding B1) shares the lock
+        with any live view for the same panel.
+        """
+        key = (int(guild_id), int(owner_id))
+        lock = self._panel_locks.get(key)
+        if lock is None:
+            lock = self._panel_locks[key] = asyncio.Lock()
+        return lock
 
     async def cog_check(self, ctx) -> bool:
         try:
@@ -1418,4 +1457,9 @@ class GameHub(commands.Cog):
 
 
 async def setup(bot):
+    # Persistent hub dispatch (finding B1): register the DynamicItem
+    # templates so presses on panels opened before a restart are routed
+    # to a rehydrated view instead of dying unlogged. Registration is a
+    # plain store update and extensions load inside the running loop.
+    bot.add_dynamic_items(*HUB_DYNAMIC_ITEM_TYPES)
     await bot.add_cog(GameHub(bot))
