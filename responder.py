@@ -97,8 +97,12 @@ class GameResponder:
             if self._context.command is not None:
                 self._context.command.reset_cooldown(self._context)
             return
-        if self.command is not None:
-            self.command.reset_cooldown(self)
-            return
+        # The panel refund is checked before the command fallback: the
+        # dispatcher's reset is the refund this responder was built for,
+        # while the command path below would hand the command this
+        # responder where a Context is expected (audit C7).
         if self._panel_reset is not None:
             self._panel_reset()
+            return
+        if self.command is not None:
+            self.command.reset_cooldown(self)
