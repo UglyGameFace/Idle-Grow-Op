@@ -62,14 +62,32 @@ COMMAND_SYNC_STATE_PATH = (
 )
 
 
-def _command_tree_hash(commands) -> str:
-    """Stable hash of the pruned tree's publishable payloads."""
+def _command_tree_hash(commands, tree=None) -> str:
+    """Stable hash of the pruned tree's publishable payloads.
+
+    Real app_commands payloads come from ``Command.to_dict(tree)`` —
+    in discord.py 2.7.1 that method *requires* the tree argument.
+    Anything that cannot produce a payload dict falls back to its
+    name/description pair so hashing never breaks the sync path.
+    """
     payloads = []
     for command in commands:
+        payload = None
         to_dict = getattr(command, "to_dict", None)
-        payloads.append(
-            to_dict() if callable(to_dict) else {"name": getattr(command, "name", "")}
-        )
+        if callable(to_dict):
+            try:
+                payload = to_dict(tree) if tree is not None else to_dict()
+            except (TypeError, AttributeError):
+                try:
+                    payload = to_dict()
+                except (TypeError, AttributeError):
+                    payload = None
+        if not isinstance(payload, dict):
+            payload = {
+                "name": getattr(command, "name", ""),
+                "description": getattr(command, "description", ""),
+            }
+        payloads.append(payload)
     blob = json.dumps(payloads, sort_keys=True, default=str).encode("utf-8")
     return hashlib.sha256(blob).hexdigest()
 
@@ -154,7 +172,7 @@ async def sync_global_commands(
             + ", ".join(sorted(stale_local))
         )
 
-    tree_hash = _command_tree_hash(local_commands)
+    tree_hash = _command_tree_hash(local_commands, tree)
     if _stored_command_tree_hash() == tree_hash:
         logger.info(
             "Command tree unchanged since the last successful sync "
