@@ -71,6 +71,7 @@ class ShopCategorySelect(discord.ui.Select):
             max_values=1,
             options=options,
             row=0,
+            custom_id="shop:category",
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
@@ -128,6 +129,7 @@ class ShopQuantitySelect(discord.ui.Select):
             options=options,
             row=2,
             disabled=selected is None or not repeatable,
+            custom_id="shop:quantity",
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
@@ -178,6 +180,7 @@ class ShopItemSelect(discord.ui.Select):
             max_values=1,
             options=options,
             row=1,
+            custom_id="shop:item",
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
@@ -221,13 +224,31 @@ class ShopView(discord.ui.View):
                 ephemeral=True,
             )
             return False
-        if self._purchase_lock.locked():
+        if self._purchase_lock.locked() and not self._is_navigation_interaction(interaction):
             await interaction.response.send_message(
                 "⏳ Your purchase is still finishing. No duplicate purchase was started.",
                 ephemeral=True,
             )
             return False
         return True
+
+    @staticmethod
+    def _is_navigation_interaction(interaction: discord.Interaction) -> bool:
+        """True when the press only navigates the shop (audit finding D2).
+
+        Selects, Refresh and Close stay usable while a purchase holds the
+        lock; only the Buy button is single-flighted. Anything that cannot
+        be positively identified as navigation is treated as a purchase
+        attempt (lock applies).
+        """
+        data = getattr(interaction, "data", None)
+        if not isinstance(data, dict):
+            return False
+        custom_id = data.get("custom_id")
+        if custom_id in {"shop:category", "shop:item", "shop:quantity", "shop:refresh", "shop:close"}:
+            return True
+        # Select menus carry a select component_type (3/5/6/7/8).
+        return data.get("component_type") in (3, 5, 6, 7, 8)
 
     @staticmethod
     def _interaction_age_seconds(interaction: discord.Interaction) -> float | None:
@@ -251,6 +272,7 @@ class ShopView(discord.ui.View):
             style=discord.ButtonStyle.success,
             row=3,
             disabled=self.selected_item is None,
+            custom_id="shop:buy",
         )
         buy.callback = self.buy_selected
         self.add_item(buy)
@@ -260,6 +282,7 @@ class ShopView(discord.ui.View):
             emoji="🔄",
             style=discord.ButtonStyle.secondary,
             row=3,
+            custom_id="shop:refresh",
         )
         refresh.callback = self.refresh_button
         self.add_item(refresh)
@@ -269,6 +292,7 @@ class ShopView(discord.ui.View):
             emoji="✖️",
             style=discord.ButtonStyle.danger,
             row=3,
+            custom_id="shop:close",
         )
         close.callback = self.close_button
         self.add_item(close)
