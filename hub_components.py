@@ -9,16 +9,35 @@ if TYPE_CHECKING:
     from game_hub import GameHubView
 
 from game_data import CONCENTRATE_TYPES, GROWTH_CYCLES
-from hub_shared import CASINO_GAMES, HUB_PAGES, _keno_bet_token, _positive_int
+from hub_shared import (
+    CASINO_GAMES,
+    HUB_PAGES,
+    _keno_bet_token,
+    _positive_int,
+    hub_custom_id,
+    hub_custom_id_template,
+    parse_hub_custom_id,
+)
 from plant_lifecycle import MAX_PLANTS_PER_ACTION
 from player_ui_errors import report_player_ui_error
 from utils import inv_get
 from world_modes import effective_pot_capacity
 
 
+def _hub_cid(view, kind: str, action: str | None = None) -> str:
+    """The stable custom_id for one of a panel's components (finding B1)."""
+    return hub_custom_id(
+        getattr(view, "guild_id", 0) or 0,
+        getattr(view, "owner_id", 0) or 0,
+        kind,
+        action,
+    )
+
+
 class HubPageSelect(discord.ui.Select):
     def __init__(self, view: "GameHubView") -> None:
         super().__init__(
+            custom_id=_hub_cid(view, "page"),
             placeholder="Choose a game section…",
             min_values=1,
             max_values=1,
@@ -75,6 +94,7 @@ class HubSeedSelect(discord.ui.Select):
                 )
             ]
         super().__init__(
+            custom_id=_hub_cid(view, "seed"),
             placeholder="Choose a seed to plant…",
             min_values=1,
             max_values=1,
@@ -151,6 +171,7 @@ class HubPlantQuantitySelect(discord.ui.Select):
             else "Choose a seed with an empty pot first"
         )
         super().__init__(
+            custom_id=_hub_cid(view, "qty"),
             placeholder=placeholder[:150],
             min_values=1,
             max_values=1,
@@ -308,6 +329,7 @@ class HubConcentrateSelect(discord.ui.Select):
                 )
             )
         super().__init__(
+            custom_id=_hub_cid(view, "conc"),
             placeholder="Choose a concentrate to process…",
             min_values=1,
             max_values=1,
@@ -495,6 +517,7 @@ class HubStealTargetSelect(discord.ui.UserSelect):
                 )
             ]
         super().__init__(
+            custom_id=_hub_cid(view, "steal"),
             placeholder="Choose a player to rob…",
             min_values=1,
             max_values=1,
@@ -511,6 +534,7 @@ class HubStealTargetSelect(discord.ui.UserSelect):
 class HubCasinoGameSelect(discord.ui.Select):
     def __init__(self, view: "GameHubView") -> None:
         super().__init__(
+            custom_id=_hub_cid(view, "casino"),
             placeholder="Choose a casino game…",
             min_values=1,
             max_values=1,
@@ -712,9 +736,11 @@ class HubActionButton(discord.ui.Button):
         emoji: str,
         style: discord.ButtonStyle,
         row: int,
+        custom_id: str,
         disabled: bool = False,
     ) -> None:
         super().__init__(
+            custom_id=custom_id,
             label=label,
             emoji=emoji,
             style=style,
@@ -725,3 +751,330 @@ class HubActionButton(discord.ui.Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await self.view.dispatch_action(interaction, self.action)
+
+
+# ---------------------------------------------------------------------------
+# Persistent dispatch (audit finding B1).
+#
+# discord.py consults registered DynamicItem templates on EVERY component
+# press, before the tracked-view lookup. These classes therefore stand
+# down whenever the panel's own GameHubView is still tracked in this
+# process (the normal flow is untouched), and take over only when no view
+# is tracked for the message — i.e. the panel was opened before a bot
+# restart. The takeover path never trusts the press: the guild+owner are
+# parsed from the custom_id, the pressing user must match the owner in
+# that guild, and a fresh GameHubView is built for exactly that pair, with
+# its transient state recovered from the component payload Discord still
+# renders on the message (the page and picker defaults the panel was last
+# drawn with). No state is shared between players: each press builds its
+# own view, and the view's action lock is the cog's per-panel lock.
+# ---------------------------------------------------------------------------
+
+
+def _recovered_panel_state(message) -> dict:
+    """Transient hub state as last rendered on the panel message.
+
+    Every hub render marks the current page and picker selections as the
+    components' defaults, so the payload of an orphaned panel still says
+    which page it was on and what was picked. Anything unparseable is
+    simply absent; the caller falls back to a fresh panel state.
+    """
+    recovered: dict = {}
+    for row in getattr(message, "components", None) or []:
+        for component in getattr(row, "children", None) or []:
+            parsed = parse_hub_custom_id(getattr(component, "custom_id", None))
+            if parsed is None:
+                continue
+            _guild_id, _owner_id, kind, _action = parsed
+            if kind == "steal":
+                defaults = getattr(component, "default_values", None) or []
+                if defaults:
+                    target_id = getattr(defaults[0], "id", None)
+                    if target_id:
+                        recovered["steal"] = int(target_id)
+                continue
+            for option in getattr(component, "options", None) or []:
+                if getattr(option, "default", False):
+                    recovered[kind] = option.value
+                    break
+    return recovered
+
+
+class _HubDynamicItemBase:
+    """Gate + rehydration shared by every hub DynamicItem."""
+
+    guild_id: int
+    owner_id: int
+
+    def _message_is_tracked(self, interaction: discord.Interaction) -> bool:
+        """True when a live GameHubView in this process owns the panel.
+
+        discord.py runs dynamic dispatch alongside tracked-view dispatch;
+        when the panel's view is alive it handles the press itself, so the
+        dynamic item must not answer a second time.
+        """
+        try:
+            store = interaction.client._connection._view_store
+            message = interaction.message
+            return bool(
+                message is not None and store.is_message_tracked(message.id)
+            )
+        except AttributeError:
+            return False
+
+    async def _rehydrated_view(self, interaction: discord.Interaction, *, check_lock: bool):
+        """A fresh GameHubView for this press, or None after feedback.
+
+        Mirrors GameHubView.interaction_check: the press must come from
+        the panel's owner in the panel's guild, and (for selects, whose
+        live callbacks are gated by the same check) no other action for
+        this panel may be in flight.
+        """
+        if interaction.user.id != self.owner_id or interaction.guild_id != self.guild_id:
+            await interaction.response.send_message(
+                "❌ This game panel belongs to another player or server.",
+                ephemeral=True,
+            )
+            return None
+        bot = interaction.client
+        cog = bot.get_cog("GameHub") if bot is not None else None
+        if cog is None:
+            await interaction.response.send_message(
+                "⚠️ The game panel is temporarily unavailable.",
+                ephemeral=True,
+            )
+            return None
+
+        # game_hub imports this module at load time; the reverse import is
+        # safe here because callbacks only run after both are loaded.
+        from game_hub import GameHubView
+
+        recovered = _recovered_panel_state(interaction.message)
+        view = GameHubView(
+            cog,
+            self.owner_id,
+            self.guild_id,
+            page=recovered.get("page") or "home",
+        )
+        if recovered.get("seed"):
+            view.selected_seed = recovered["seed"]
+        if recovered.get("qty"):
+            view.selected_plant_quantity = recovered["qty"]
+        if recovered.get("conc"):
+            view.selected_concentrate = recovered["conc"]
+        if recovered.get("casino"):
+            view.selected_casino_game = recovered["casino"]
+        if recovered.get("steal"):
+            # The steal handler only reads target.id; the member object
+            # itself does not survive a restart and is not needed.
+            view.selected_steal_target = SimpleNamespace(id=recovered["steal"])
+
+        if check_lock and view._action_lock.locked():
+            await interaction.response.send_message(
+                "⏳ Your previous game action is still finishing. No duplicate action was started.",
+                ephemeral=True,
+            )
+            return None
+        return view
+
+    async def _run(self, interaction: discord.Interaction, *, check_lock: bool, apply) -> None:
+        if self._message_is_tracked(interaction):
+            return
+        view = await self._rehydrated_view(interaction, check_lock=check_lock)
+        if view is None:
+            return
+        try:
+            await apply(view, interaction)
+        except Exception as exc:
+            await report_player_ui_error(
+                interaction.client,
+                interaction,
+                exc,
+                self.item,
+                surface="Game Hub",
+            )
+
+    def _values(self) -> list:
+        return list(getattr(self.item, "values", None) or [])
+
+
+class HubPageSelectDynamic(
+    _HubDynamicItemBase, discord.ui.DynamicItem[discord.ui.Select], template=hub_custom_id_template("page")
+):
+    def __init__(self, item, *, guild_id: int, owner_id: int) -> None:
+        super().__init__(item)
+        self.guild_id = guild_id
+        self.owner_id = owner_id
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(item, guild_id=int(match["guild"]), owner_id=int(match["owner"]))
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        async def apply(view, interaction):
+            values = self._values()
+            if not values:
+                return
+            view.page = values[0]
+            view.selected_seed = None
+            view.selected_plant_quantity = "1"
+            view.selected_concentrate = None
+            view.selected_steal_target = None
+            view.selected_casino_game = None
+            await view.refresh(interaction)
+
+        await self._run(interaction, check_lock=True, apply=apply)
+
+
+class HubSeedSelectDynamic(
+    _HubDynamicItemBase, discord.ui.DynamicItem[discord.ui.Select], template=hub_custom_id_template("seed")
+):
+    def __init__(self, item, *, guild_id: int, owner_id: int) -> None:
+        super().__init__(item)
+        self.guild_id = guild_id
+        self.owner_id = owner_id
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(item, guild_id=int(match["guild"]), owner_id=int(match["owner"]))
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        async def apply(view, interaction):
+            values = self._values()
+            if not values:
+                return
+            view.selected_seed = None if values[0] == "__none__" else values[0]
+            view.selected_plant_quantity = "1"
+            await view.refresh(interaction)
+
+        await self._run(interaction, check_lock=True, apply=apply)
+
+
+class HubPlantQuantitySelectDynamic(
+    _HubDynamicItemBase, discord.ui.DynamicItem[discord.ui.Select], template=hub_custom_id_template("qty")
+):
+    def __init__(self, item, *, guild_id: int, owner_id: int) -> None:
+        super().__init__(item)
+        self.guild_id = guild_id
+        self.owner_id = owner_id
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(item, guild_id=int(match["guild"]), owner_id=int(match["owner"]))
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        async def apply(view, interaction):
+            values = self._values()
+            if not values:
+                return
+            view.selected_plant_quantity = values[0]
+            await view.refresh(interaction)
+
+        await self._run(interaction, check_lock=True, apply=apply)
+
+
+class HubConcentrateSelectDynamic(
+    _HubDynamicItemBase, discord.ui.DynamicItem[discord.ui.Select], template=hub_custom_id_template("conc")
+):
+    def __init__(self, item, *, guild_id: int, owner_id: int) -> None:
+        super().__init__(item)
+        self.guild_id = guild_id
+        self.owner_id = owner_id
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(item, guild_id=int(match["guild"]), owner_id=int(match["owner"]))
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        async def apply(view, interaction):
+            values = self._values()
+            if not values:
+                return
+            view.selected_concentrate = values[0]
+            await view.refresh(interaction)
+
+        await self._run(interaction, check_lock=True, apply=apply)
+
+
+class HubCasinoGameSelectDynamic(
+    _HubDynamicItemBase, discord.ui.DynamicItem[discord.ui.Select], template=hub_custom_id_template("casino")
+):
+    def __init__(self, item, *, guild_id: int, owner_id: int) -> None:
+        super().__init__(item)
+        self.guild_id = guild_id
+        self.owner_id = owner_id
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(item, guild_id=int(match["guild"]), owner_id=int(match["owner"]))
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        async def apply(view, interaction):
+            values = self._values()
+            if not values:
+                return
+            view.selected_casino_game = values[0]
+            await view.refresh(interaction)
+
+        await self._run(interaction, check_lock=True, apply=apply)
+
+
+class HubStealTargetSelectDynamic(
+    _HubDynamicItemBase, discord.ui.DynamicItem[discord.ui.UserSelect], template=hub_custom_id_template("steal")
+):
+    def __init__(self, item, *, guild_id: int, owner_id: int) -> None:
+        super().__init__(item)
+        self.guild_id = guild_id
+        self.owner_id = owner_id
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(item, guild_id=int(match["guild"]), owner_id=int(match["owner"]))
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        async def apply(view, interaction):
+            values = self._values()
+            if not values:
+                return
+            view.selected_steal_target = values[0]
+            await view.refresh(interaction)
+
+        await self._run(interaction, check_lock=True, apply=apply)
+
+
+class HubActionButtonDynamic(
+    _HubDynamicItemBase, discord.ui.DynamicItem[discord.ui.Button], template=hub_custom_id_template("act")
+):
+    def __init__(self, item, *, guild_id: int, owner_id: int, action: str) -> None:
+        super().__init__(item)
+        self.guild_id = guild_id
+        self.owner_id = owner_id
+        self.action = action
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(
+            item,
+            guild_id=int(match["guild"]),
+            owner_id=int(match["owner"]),
+            action=match["action"],
+        )
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        async def apply(view, interaction):
+            await view.dispatch_action(interaction, self.action)
+
+        # dispatch_action applies the single-flight lock itself, exactly
+        # as it does for a press on the live view.
+        await self._run(interaction, check_lock=False, apply=apply)
+
+
+HUB_DYNAMIC_ITEM_TYPES = (
+    HubPageSelectDynamic,
+    HubSeedSelectDynamic,
+    HubPlantQuantitySelectDynamic,
+    HubConcentrateSelectDynamic,
+    HubCasinoGameSelectDynamic,
+    HubStealTargetSelectDynamic,
+    HubActionButtonDynamic,
+)
