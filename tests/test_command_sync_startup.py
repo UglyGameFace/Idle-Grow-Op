@@ -10,6 +10,17 @@ from scoped_database import ScopedDatabaseManager
 
 ROOT = Path(__file__).resolve().parents[1]
 
+
+@pytest.fixture(autouse=True)
+def _isolated_sync_state(tmp_path, monkeypatch):
+    # D17: sync_global_commands records the published tree's hash in a
+    # state file and skips unchanged trees. Each test here starts with
+    # no recorded hash, preserving the pre-D17 "always sync" semantics
+    # these tests were written against.
+    monkeypatch.setattr(
+        main, "COMMAND_SYNC_STATE_PATH", tmp_path / "command-sync-state.json"
+    )
+
 CONSOLIDATED_GAMEPLAY_COMMANDS = {
     "heist",
     "launder",
