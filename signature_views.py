@@ -383,7 +383,11 @@ class ProfileSettingsView(discord.ui.View):
             self.guild_id,
             self.owner_id,
         )
-        await interaction.edit_original_response(embed=embed, view=view)
+        message = await interaction.edit_original_response(embed=embed, view=view)
+        # The replacement takes over the panel: it inherits the message and
+        # this view stops, so no stale timer or handler lingers behind it.
+        view.message = message
+        self.stop()
 
     @discord.ui.button(
         label="Toggle Everywhere",
