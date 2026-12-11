@@ -518,6 +518,7 @@ class PlayerWorldModeView(discord.ui.View):
         self.cog = cog
         self.owner_id = int(owner_id)
         self.guild_id = int(guild_id)
+        self.message = None
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id or interaction.guild_id != self.guild_id:
@@ -527,6 +528,16 @@ class PlayerWorldModeView(discord.ui.View):
             )
             return False
         return True
+
+    async def on_timeout(self) -> None:
+        for child in self.children:
+            child.disabled = True
+        if self.message is not None:
+            try:
+                await self.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+        self.stop()
 
     async def _select(self, interaction: discord.Interaction, mode: str) -> None:
         if not interaction.response.is_done():
@@ -577,6 +588,7 @@ class ConfirmWorldPolicyView(discord.ui.View):
         self.owner_id = int(owner_id)
         self.guild_id = int(guild_id)
         self.policy = policy
+        self.message = None
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id or interaction.guild_id != self.guild_id:
@@ -590,6 +602,16 @@ class ConfirmWorldPolicyView(discord.ui.View):
             return False
         return True
 
+    async def on_timeout(self) -> None:
+        for child in self.children:
+            child.disabled = True
+        if self.message is not None:
+            try:
+                await self.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+        self.stop()
+
     @discord.ui.button(label="Confirm Change", emoji="✅", style=discord.ButtonStyle.success)
     async def confirm(self, interaction: discord.Interaction, _button: discord.ui.Button) -> None:
         # Defer first: the policy write and card invalidation below are
@@ -601,17 +623,21 @@ class ConfirmWorldPolicyView(discord.ui.View):
         signatures = self.cog.bot.get_cog("ProfileSignatures")
         if signatures is not None and hasattr(signatures, "invalidate_guild_cards"):
             await signatures.invalidate_guild_cards(interaction.guild)
-        await interaction.edit_original_response(
+        server_view = ServerWorldModeView(self.cog, self.owner_id, self.guild_id)
+        message = await interaction.edit_original_response(
             embed=await build_server_mode_embed(self.cog.bot.db, interaction.guild),
-            view=ServerWorldModeView(self.cog, self.owner_id, self.guild_id),
+            view=server_view,
         )
+        server_view.message = message
 
     @discord.ui.button(label="Back", emoji="↩️", style=discord.ButtonStyle.secondary)
     async def back(self, interaction: discord.Interaction, _button: discord.ui.Button) -> None:
+        server_view = ServerWorldModeView(self.cog, self.owner_id, self.guild_id)
         await interaction.response.edit_message(
             embed=await build_server_mode_embed(self.cog.bot.db, interaction.guild),
-            view=ServerWorldModeView(self.cog, self.owner_id, self.guild_id),
+            view=server_view,
         )
+        server_view.message = interaction.message
 
 
 class ServerWorldModeView(discord.ui.View):
@@ -620,6 +646,17 @@ class ServerWorldModeView(discord.ui.View):
         self.cog = cog
         self.owner_id = int(owner_id)
         self.guild_id = int(guild_id)
+        self.message = None
+
+    async def on_timeout(self) -> None:
+        for child in self.children:
+            child.disabled = True
+        if self.message is not None:
+            try:
+                await self.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+        self.stop()
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id or interaction.guild_id != self.guild_id:
@@ -651,15 +688,17 @@ class ServerWorldModeView(discord.ui.View):
             inline=False,
         )
         embed.set_footer(text="Confirm to change the policy, or go back without changing anything.")
+        confirm_view = ConfirmWorldPolicyView(
+            self.cog,
+            self.owner_id,
+            self.guild_id,
+            policy,
+        )
         await interaction.response.edit_message(
             embed=embed,
-            view=ConfirmWorldPolicyView(
-                self.cog,
-                self.owner_id,
-                self.guild_id,
-                policy,
-            ),
+            view=confirm_view,
         )
+        confirm_view.message = interaction.message
 
     @discord.ui.button(label="Solo Grow", emoji="🔒", style=discord.ButtonStyle.secondary, row=0)
     async def solo(self, interaction: discord.Interaction, _button: discord.ui.Button) -> None:
@@ -705,13 +744,17 @@ class WorldModes(commands.Cog):
         )
         embed = await build_player_mode_embed(self.bot.db, ctx.guild, ctx.author.id)
         if owns_application_response:
-            await interaction.edit_original_response(embed=embed, view=view)
+            message = await interaction.edit_original_response(embed=embed, view=view)
+            if view is not None:
+                view.message = message
             return
-        await ctx.send(
+        message = await ctx.send(
             embed=embed,
             view=view,
             ephemeral=interaction is not None,
         )
+        if view is not None:
+            view.message = message
 
 
 async def setup(bot: commands.Bot) -> None:

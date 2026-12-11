@@ -577,9 +577,9 @@ class ProfileSignatures(commands.Cog):
 
         embed, view = await self.build_settings_panel(guild_id, ctx.author.id)
         if owns_application_response:
-            await interaction.edit_original_response(embed=embed, view=view)
+            view.message = await interaction.edit_original_response(embed=embed, view=view)
             return
-        await ctx.send(embed=embed, view=view, ephemeral=True)
+        view.message = await ctx.send(embed=embed, view=view, ephemeral=True)
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
@@ -843,6 +843,8 @@ class ProfileSignatures(commands.Cog):
             except discord.DiscordException:
                 await self._clear_state(guild.id, channel.id)
                 return
+            if view is not None:
+                view.message = sent
 
             recorded_monotonic = time.monotonic()
             recorded_epoch = time.time()

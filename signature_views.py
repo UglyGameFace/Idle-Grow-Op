@@ -63,6 +63,7 @@ class ProfileOwnerView(PlatformLinkView):
         self.cog = cog
         self.owner_id = int(owner_id)
         self.guild_id = int(guild_id)
+        self.message = None
         self.add_item(_OpenProfileSettingsButton(cog, self.owner_id, self.guild_id, row=4))
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
@@ -73,6 +74,16 @@ class ProfileOwnerView(PlatformLinkView):
             )
             return False
         return True
+
+    async def on_timeout(self) -> None:
+        for child in self.children:
+            child.disabled = True
+        if self.message is not None:
+            try:
+                await self.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+        self.stop()
 
 
 class _OpenProfileSettingsButton(discord.ui.Button):
@@ -106,7 +117,7 @@ class _OpenProfileSettingsButton(discord.ui.Button):
             self.guild_id,
             self.owner_id,
         )
-        await interaction.edit_original_response(embed=embed, view=view)
+        view.message = await interaction.edit_original_response(embed=embed, view=view)
 
 
 class PlatformEditModal(discord.ui.Modal):
@@ -352,6 +363,7 @@ class ProfileSettingsView(discord.ui.View):
         self.cog = cog
         self.owner_id = int(owner_id)
         self.guild_id = int(guild_id)
+        self.message = None
         identity = account.get(IDENTITY_KEY)
         raw_platforms = identity.get("platforms") if isinstance(identity, dict) else {}
         self.platforms = dict(raw_platforms) if isinstance(raw_platforms, dict) else {}
@@ -376,6 +388,16 @@ class ProfileSettingsView(discord.ui.View):
     async def acknowledge(self, interaction: discord.Interaction) -> None:
         if not interaction.response.is_done():
             await interaction.response.defer()
+
+    async def on_timeout(self) -> None:
+        for child in self.children:
+            child.disabled = True
+        if self.message is not None:
+            try:
+                await self.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+        self.stop()
 
     async def refresh(self, interaction: discord.Interaction) -> None:
         await self.acknowledge(interaction)
