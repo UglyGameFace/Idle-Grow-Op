@@ -1601,8 +1601,17 @@ class GameHub(commands.Cog):
     async def _send_hub_from_context(self, ctx) -> None:
         guild_id = require_guild_id(ctx)
         interaction = ctx.interaction
-        if interaction is not None:
-            await ctx.defer(ephemeral=True)
+        if interaction is None:
+            # Prefix invocations reach here only for the owner (main.py
+            # gates typed commands), but the hub is a private player
+            # panel: posting it publicly lets anyone watch it and every
+            # press by others earns a scold (audit C6). Point at the
+            # slash command instead of posting a public panel.
+            await ctx.send(
+                "🎮 The game panel is private — use the `/idle` slash command to open yours."
+            )
+            return
+        await ctx.defer(ephemeral=True)
 
         scope, profile, world = await self.state(guild_id, ctx.author.id)
         welcome = await self._welcome_back(scope, profile, world, ctx.author.id)
@@ -1612,14 +1621,7 @@ class GameHub(commands.Cog):
         if welcome is not None:
             embed.insert_field_at(0, name="🌿 While You Were Away", value=welcome, inline=False)
 
-        if interaction is not None:
-            view.message = await interaction.edit_original_response(
-                embed=embed,
-                view=view,
-            )
-            return
-
-        view.message = await ctx.send(
+        view.message = await interaction.edit_original_response(
             embed=embed,
             view=view,
         )
