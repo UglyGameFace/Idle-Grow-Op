@@ -3,7 +3,7 @@ import time
 
 import discord
 from discord.ext import commands
-from panel_actions import panel_action
+from panel_actions import CooldownSpec, panel_action
 from responder import GameResponder
 
 from economy_integrity import calculate_harvest_outcome
@@ -30,7 +30,7 @@ class Farming(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @panel_action("plant", cog="Farming")
+    @panel_action("plant", cog="Farming", cooldown=CooldownSpec(1, 3))
     async def plant(self, ctx, count: int = 1, *, strain_name: str = ""):
         """Plant one or more seeds of one selected strain."""
         ctx = GameResponder.from_context(ctx)
@@ -140,7 +140,7 @@ class Farming(commands.Cog):
             )
         await ctx.send("\n".join(lines))
 
-    @panel_action("harvest", cog="Farming")
+    @panel_action("harvest", cog="Farming", cooldown=CooldownSpec(1, 3))
     async def harvest(self, ctx):
         """Harvest ready plants into this server's flower stash."""
         ctx = GameResponder.from_context(ctx)
@@ -217,7 +217,7 @@ class Farming(commands.Cog):
         embed.set_footer(text=f"Remaining Plants: {len(outcome['remaining_plants'])}")
         await ctx.send(embed=embed)
 
-    @panel_action("status", cog="Farming")
+    @panel_action("status", cog="Farming", cooldown=CooldownSpec(1, 5))
     async def status(self, ctx):
         """Check plant progress for the current server."""
         ctx = GameResponder.from_context(ctx)
@@ -267,7 +267,7 @@ class Farming(commands.Cog):
             )
         await ctx.send(embed=embed)
 
-    @panel_action("strains", cog="Farming")
+    @panel_action("strains", cog="Farming", cooldown=CooldownSpec(1, 5))
     async def strains(self, ctx):
         """List available strains."""
         ctx = GameResponder.from_context(ctx)

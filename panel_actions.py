@@ -12,6 +12,14 @@ The registry exists so gameplay features stop being *commands* that
 the panel borrows and become what they actually are: panel actions.
 During the conversion, unconverted features keep dispatching through
 the framework fallback in ``GameHubView.run_command``.
+
+ENFORCEMENT NOTE (finding D14): the panel path never runs the
+discord.py invocation pipeline — no ``cog_check``, no command checks,
+no framework cooldowns. A ``@commands.cooldown`` / ``@commands.check``
+decorator on a handler is silently ignored for panel presses. The
+registration fields declared here (``cooldown``, ``guild_only``,
+``permission``, ``check``) are the ONLY enforcement on the panel path,
+so every registration must declare the limits it needs.
 """
 from __future__ import annotations
 
