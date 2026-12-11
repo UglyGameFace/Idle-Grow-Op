@@ -185,9 +185,26 @@ class BlackjackView(discord.ui.View):
             return False
         return True
 
-    async def _settle(self, result: str, payout: int = 0, *, timeout_refund: bool = False) -> None:
+    async def _settle(
+        self,
+        result: str,
+        payout: int = 0,
+        *,
+        timeout_refund: bool = False,
+        interaction: discord.Interaction | None = None,
+    ) -> None:
         async with self._settle_lock:
             if self.ended:
+                # The hand is already settled (escrow settles exactly
+                # once — the money path above must not run again), but
+                # a Hit/Stand click that lost the race has already
+                # deferred, so answer it instead of leaving the player
+                # staring at "thinking…" forever (finding D18).
+                if interaction is not None:
+                    await interaction.followup.send(
+                        "🃏 That hand is already settled.",
+                        ephemeral=True,
+                    )
                 return
 
             title, color = (
@@ -239,7 +256,7 @@ class BlackjackView(discord.ui.View):
         await interaction.response.defer()
         self.player.append(self.deck.pop())
         if self.value(self.player) > 21:
-            await self._settle("lose")
+            await self._settle("lose", interaction=interaction)
         elif self.message:
             embed = self.message.embeds[0]
             embed.set_field_at(0, name="Your Hand", value=f"{self.cards(self.player)}\nValue: **{self.value(self.player)}**")
@@ -251,7 +268,11 @@ class BlackjackView(discord.ui.View):
         while self.value(self.dealer) < 17:
             self.dealer.append(self.deck.pop())
         p, d = self.value(self.player), self.value(self.dealer)
-        await self._settle("win" if d > 21 or p > d else "tie" if p == d else "lose", self.bet * 2)
+        await self._settle(
+            "win" if d > 21 or p > d else "tie" if p == d else "lose",
+            self.bet * 2,
+            interaction=interaction,
+        )
 
 
 def slots_payout(row, bet) -> int:
