@@ -526,7 +526,14 @@ class Setup(commands.Cog):
                 "❌ You need **Manage Server** to configure Idle Grow.", ephemeral=True
             )
             return
-        view = SetupView(self, ctx.author.id, ctx.guild.id)
+        view = SetupView(
+            self,
+            ctx.author.id,
+            ctx.guild.id,
+            error_channel=await self.get_channel_setting_id(
+                ctx.guild.id, ERROR_LOG_CHANNEL_KEY
+            ),
+        )
         message = await ctx.send(
             embed=await self.build_panel(ctx.guild),
             view=view,
