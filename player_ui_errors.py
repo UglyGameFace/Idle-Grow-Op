@@ -31,6 +31,23 @@ async def report_player_ui_error(
         or type(item).__name__
     )[:80]
 
+    # A dead interaction (10062 Unknown interaction, 10008 Unknown message)
+    # can never receive feedback — the press died at Discord's side before or
+    # during acknowledgement — and it is not a bot fault. One WARNING line is
+    # the whole report: no feedback attempt, no guild error post, and no
+    # traceback cascade stacked on top of the original failure.
+    if isinstance(error, discord.NotFound) and error.code in (10062, 10008):
+        logger.warning(
+            "Player UI interaction already gone surface=%s control=%s "
+            "guild=%s user=%s code=%s",
+            surface,
+            control,
+            guild_id,
+            user_id,
+            error.code,
+        )
+        return
+
     # on_error runs outside an exception handler, so pass the original traceback
     # explicitly rather than relying on the ambient sys.exc_info().
     logger.error(
