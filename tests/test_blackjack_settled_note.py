@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import gambling as gambling_module
+import progression_core
 from casino_contracts import CASINO_ESCROW_KEY, make_blackjack_escrow
 from gambling import BlackjackView, Gambling
 
@@ -50,16 +51,44 @@ def _interaction():
     return SimpleNamespace(followup=SimpleNamespace(send=AsyncMock()))
 
 
+def _profile():
+    # Hermetic daily quests: settling records game progress, which calls
+    # add_progress -> ensure_daily_quests. Without a pre-seed, that call
+    # generates quests from a date-seeded RNG and a generated gamble_win
+    # quest can complete mid-settle and pay its reward into grams,
+    # making the balance assertions depend on the calendar date. Seeding
+    # today's date plus one inert quest (an event the settle never
+    # records, a target it can never reach, zero rewards) makes
+    # ensure_daily_quests a no-op, so no generated quest can ever pay
+    # out during the settle regardless of the date.
+    return {
+        "grams": 800,
+        CASINO_ESCROW_KEY: make_blackjack_escrow(200, now=100.0),
+        "stats": {},
+        "achievements": [],
+        "level": 1,
+        "xp": 0,
+        "daily_quest_date": progression_core._today(),
+        "daily_quests_bonus_claimed": False,
+        "daily_quests": [
+            {
+                "id": "dq_harvest",
+                "name": "Harvest",
+                "desc": "Harvest",
+                "event": "harvest",
+                "target": 999,
+                "progress": 0,
+                "reward_cash": 0,
+                "reward_xp": 0,
+                "completed": False,
+            }
+        ],
+    }
+
+
 def test_second_settle_answers_and_does_not_move_money(monkeypatch):
     async def scenario():
-        profile = {
-            "grams": 800,
-            CASINO_ESCROW_KEY: make_blackjack_escrow(200, now=100.0),
-            "stats": {},
-            "achievements": [],
-            "level": 1,
-            "xp": 0,
-        }
+        profile = _profile()
         view = _view(profile)
         monkeypatch.setattr(gambling_module.time, "time", lambda: 150.0)
 
@@ -83,14 +112,7 @@ def test_second_settle_answers_and_does_not_move_money(monkeypatch):
 
 def test_second_settle_without_interaction_stays_silent(monkeypatch):
     async def scenario():
-        profile = {
-            "grams": 800,
-            CASINO_ESCROW_KEY: make_blackjack_escrow(200, now=100.0),
-            "stats": {},
-            "achievements": [],
-            "level": 1,
-            "xp": 0,
-        }
+        profile = _profile()
         view = _view(profile)
         monkeypatch.setattr(gambling_module.time, "time", lambda: 150.0)
 
