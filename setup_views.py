@@ -880,10 +880,11 @@ class SignatureChannelSelect(discord.ui.ChannelSelect):
             guild.id,
             config,
         )
-        await interaction.edit_original_response(
+        message = await interaction.edit_original_response(
             embed=await self.signature_view.cog.build_signature_panel(guild),
             view=view,
         )
+        self.signature_view._adopt_replacement(view, message)
 
 
 class SignatureFieldSelect(discord.ui.Select):
@@ -929,10 +930,11 @@ class SignatureFieldSelect(discord.ui.Select):
             guild.id,
             config,
         )
-        await interaction.edit_original_response(
+        message = await interaction.edit_original_response(
             embed=await self.signature_view.cog.build_signature_panel(guild),
             view=view,
         )
+        self.signature_view._adopt_replacement(view, message)
 
 
 class SignatureSetupView(OwnedSetupView):
@@ -964,6 +966,18 @@ class SignatureSetupView(OwnedSetupView):
         )
         self.add_item(SignatureFieldSelect(self, selected))
 
+    def _adopt_replacement(
+        self,
+        view: "SignatureSetupView",
+        message=None,
+    ) -> None:
+        """Hand this panel's message to its replacement view and stop this
+        one. A replaced view that is never stopped keeps its timeout timer:
+        when it fires, its on_timeout would re-render its stale, disabled
+        panel over the live replacement."""
+        view.message = message if message is not None else self.message
+        self.stop()
+
     async def refresh(self, interaction: discord.Interaction) -> None:
         guild = interaction.guild
         if guild is None:
@@ -982,7 +996,7 @@ class SignatureSetupView(OwnedSetupView):
             embed=await self.cog.build_signature_panel(guild),
             view=view,
         )
-        view.message = self.message
+        self._adopt_replacement(view)
 
     @discord.ui.button(
         label="Enable Signatures",
@@ -1025,10 +1039,11 @@ class SignatureSetupView(OwnedSetupView):
             guild.id,
             config,
         )
-        await interaction.edit_original_response(
+        message = await interaction.edit_original_response(
             embed=await self.cog.build_signature_panel(guild),
             view=view,
         )
+        self._adopt_replacement(view, message)
 
     @discord.ui.button(
         label="Use This Channel",
@@ -1107,10 +1122,11 @@ class SignatureSetupView(OwnedSetupView):
             guild.id,
             config,
         )
-        await interaction.edit_original_response(
+        message = await interaction.edit_original_response(
             embed=await self.cog.build_signature_panel(guild),
             view=view,
         )
+        self._adopt_replacement(view, message)
         await interaction.followup.send(
             "✅ Live profile signatures are disabled and existing bot cards were cleaned up.",
             ephemeral=True,
