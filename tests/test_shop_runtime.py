@@ -278,6 +278,9 @@ def test_shop_view_has_category_item_and_transaction_controls():
     cog = Economy(SimpleNamespace(db=db))
     profile = {"grams": 500, "level": 1, "items": {}}
     view = ShopView(cog, 42, 123)
+    # A seed (repeatable) is selected: the quantity select exists only
+    # for repeatables since audit C1.
+    view.selected_item = "schwag seed"
 
     view.rebuild(profile)
 

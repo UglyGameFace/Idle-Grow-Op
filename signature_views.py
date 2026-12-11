@@ -21,6 +21,11 @@ from signature_links import (
 )
 
 class PlatformLinkView(discord.ui.View):
+    # Link buttons render 5 per row across 4 rows; anything beyond the
+    # cap used to be dropped silently (audit C2), so the view now tracks
+    # the overflow and the panel builders surface truncation_notice.
+    LINK_BUTTON_LIMIT = 20
+
     def __init__(
         self,
         entries: list[dict[str, Any]],
@@ -28,12 +33,12 @@ class PlatformLinkView(discord.ui.View):
         timeout: float | None = None,
     ) -> None:
         super().__init__(timeout=timeout)
+        linkable = [entry for entry in entries if str(entry.get("url") or "")]
+        self.total_link_entries = len(linkable)
+        self.hidden_link_count = max(0, self.total_link_entries - self.LINK_BUTTON_LIMIT)
         row = 0
         count_in_row = 0
-        for entry in entries:
-            url = str(entry.get("url") or "")
-            if not url:
-                continue
+        for entry in linkable:
             if row >= 4:
                 break
             self.add_item(
@@ -41,7 +46,7 @@ class PlatformLinkView(discord.ui.View):
                     label=str(entry.get("label") or "Profile")[:80],
                     emoji=str(entry.get("emoji") or "🔗"),
                     style=discord.ButtonStyle.link,
-                    url=url,
+                    url=str(entry.get("url") or ""),
                     row=row,
                 )
             )
@@ -49,6 +54,20 @@ class PlatformLinkView(discord.ui.View):
             if count_in_row >= 5:
                 row += 1
                 count_in_row = 0
+
+    @property
+    def truncated(self) -> bool:
+        return self.hidden_link_count > 0
+
+    @property
+    def truncation_notice(self) -> str | None:
+        if not self.truncated:
+            return None
+        return (
+            f"🔗 Showing the first {self.LINK_BUTTON_LIMIT} platform links — "
+            f"{self.hidden_link_count} more "
+            f"{'is' if self.hidden_link_count == 1 else 'are'} not shown as buttons."
+        )
 
 
 class ProfileOwnerView(PlatformLinkView):

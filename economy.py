@@ -289,7 +289,12 @@ class ShopView(discord.ui.View):
         self.clear_items()
         self.add_item(ShopCategorySelect(self))
         self.add_item(ShopItemSelect(self, profile))
-        self.add_item(ShopQuantitySelect(self, profile))
+        # Quantity only exists for repeatables (audit C1): for anything
+        # else the quantity select rendered permanently disabled in its
+        # row, so omit it entirely until a seed is selected.
+        selected = SHOP_ITEMS.get(self.selected_item or "")
+        if str((selected or {}).get("type", "")) == "seed":
+            self.add_item(ShopQuantitySelect(self, profile))
 
         buy = discord.ui.Button(
             label="Buy Selected",

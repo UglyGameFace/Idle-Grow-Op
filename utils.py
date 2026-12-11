@@ -122,6 +122,19 @@ def discord_relative_time(timestamp):
 
 class SafeView(discord.ui.View):
     async def on_timeout(self):
+        # Disable everything so an expired panel cannot look alive
+        # (audit C3). Subclasses that stored their message get it edited
+        # to show the disabled state, mirroring ShopView; subclasses
+        # without a stored message (LabMinigameView — its caller loop
+        # owns and edits the message) are only disabled and stopped.
+        for child in self.children:
+            child.disabled = True
+        message = getattr(self, "message", None)
+        if message is not None:
+            try:
+                await message.edit(view=self)
+            except discord.HTTPException:
+                pass
         self.stop()
 
     async def on_error(self, interaction, error, item):

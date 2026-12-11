@@ -458,11 +458,15 @@ class ProfileSignatures(commands.Cog):
         if not embed.fields:
             embed.description = "This player keeps their profile details private."
 
+        view: discord.ui.View | None = None
         if viewer_id == member.id:
-            return embed, ProfileOwnerView(self, member.id, guild.id, platforms)
-        if any(entry.get("url") for entry in platforms):
-            return embed, PlatformLinkView(platforms, timeout=None)
-        return embed, None
+            view = ProfileOwnerView(self, member.id, guild.id, platforms)
+        elif any(entry.get("url") for entry in platforms):
+            view = PlatformLinkView(platforms, timeout=None)
+        if view is not None and view.truncated:
+            # Audit C2: never drop platform links silently.
+            embed.set_footer(text=view.truncation_notice)
+        return embed, view
 
     async def _build_signature(
         self,
@@ -554,6 +558,12 @@ class ProfileSignatures(commands.Cog):
             if any(entry.get("url") for entry in platforms)
             else None
         )
+        if view is not None and view.truncated:
+            # Audit C2: the footer carries the signature marker, so the
+            # truncation note rides in the description instead.
+            embed.description = (
+                f"{embed.description}\n{view.truncation_notice}"
+            )[:4000]
         return embed, view, fingerprint
 
     @panel_action("profile-settings", cog="ProfileSignatures", guild_only=True)
