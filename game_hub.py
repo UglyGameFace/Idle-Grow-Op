@@ -44,6 +44,7 @@ from hub_shared import (
     _positive_int,
     _sum_mapping,
     hub_custom_id,
+    parse_hub_custom_id,
 )
 from notification_preferences import NotificationPreferencesView
 from onboarding import choose_onboarding_step
@@ -134,13 +135,33 @@ class GameHubView(discord.ui.View):
                 ephemeral=True,
             )
             return False
-        if self._action_lock.locked():
+        if self._action_lock.locked() and not self._is_navigation_interaction(interaction):
             await interaction.response.send_message(
                 "⏳ Your previous game action is still finishing. No duplicate action was started.",
                 ephemeral=True,
             )
             return False
         return True
+
+    @staticmethod
+    def _is_navigation_interaction(interaction: discord.Interaction) -> bool:
+        """True when the press only navigates the panel (audit finding D2).
+
+        Selects, Refresh and Close never mutate game state, so they stay
+        usable while an action holds the single-flight lock; only action
+        buttons are single-flighted. Anything that cannot be positively
+        identified as navigation is treated as an action (lock applies).
+        """
+        data = getattr(interaction, "data", None)
+        if not isinstance(data, dict):
+            return False
+        parsed = parse_hub_custom_id(data.get("custom_id"))
+        if parsed is None:
+            return False
+        _guild_id, _owner_id, kind, action = parsed
+        if kind != "act":
+            return True
+        return action in {"refresh", "close"}
 
     async def state(self):
         return await self.cog.state(self.guild_id, self.owner_id)
