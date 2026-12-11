@@ -402,6 +402,25 @@ class ScopedDatabaseManager:
     def mark_world_dirty(self, guild_id: Any) -> None:
         self.store.mark_dirty(guild_world_key(guild_id))
 
+    def note_profile_balance_reason(
+        self, guild_id: Any, user_id: Any, reason: str
+    ) -> None:
+        """Annotate why a profile's balance is changing (ledger reason)."""
+        self.store.note_balance_reason(guild_profile_key(guild_id, user_id), reason)
+
+    async def list_recent_balance_events(
+        self,
+        guild_id: Any,
+        user_id: Any,
+        *,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        """Recent append-only ledger rows for one player, newest first."""
+        query = getattr(self.backend, "list_balance_events", None)
+        if query is None:
+            raise RuntimeError("database backend does not support list_balance_events")
+        return await query(guild_id, user_id, limit=limit)
+
     async def flush(self) -> FlushResult:
         return await self.store.flush()
 

@@ -232,7 +232,7 @@ class SmokeBackend:
     async def load(self, key):
         return None
 
-    async def save_many(self, records):
+    async def save_many(self, records, balance_events=()):
         return None
 
     async def list_guild_leaderboard(self, guild_id, *, limit=10):

@@ -24,7 +24,7 @@ class MemoryBackend:
         value = self.records.get(key.cache_key)
         return deepcopy(value) if value is not None else None
 
-    async def save_many(self, records):
+    async def save_many(self, records, balance_events=()):
         if self.fail_saves:
             raise RuntimeError("backend unavailable")
         batch = {key.cache_key: deepcopy(dict(value)) for key, value in records.items()}
@@ -127,7 +127,7 @@ def test_mutation_during_flush_stays_dirty_until_newer_state_is_saved():
             self.save_started = asyncio.Event()
             self.release_save = asyncio.Event()
 
-        async def save_many(self, records):
+        async def save_many(self, records, balance_events=()):
             batch = {
                 key.cache_key: deepcopy(dict(value))
                 for key, value in records.items()

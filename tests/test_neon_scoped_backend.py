@@ -1,16 +1,22 @@
 import asyncio
+from datetime import datetime, timezone
 import json
 from types import SimpleNamespace
 
 import pytest
 
 from neon_scoped_backend import NeonSchemaError, NeonScopedBackend
+from persistence_store import BalanceEvent
 from persistence_scope import (
     global_account_key,
     guild_profile_key,
     guild_world_key,
 )
-from persistence_contracts import CASINO_PROFIT_METRICS, REQUIRED_SCHEMA_VERSION
+from persistence_contracts import (
+    BALANCE_EVENT_COLUMNS,
+    CASINO_PROFIT_METRICS,
+    REQUIRED_SCHEMA_VERSION,
+)
 
 
 DSN = "postgresql://owner:password@ep-test.us-east-1.aws.neon.tech/idle_grow_op?sslmode=require"
@@ -63,6 +69,8 @@ class Connection:
                 }
             elif table == "global_accounts":
                 cols = {"user_id", "data"}
+            elif table == "balance_events":
+                cols = set(BALANCE_EVENT_COLUMNS)
             else:
                 cols = {"guild_id", "data"}
             if self.missing_column and table == "guild_profiles":
@@ -223,4 +231,49 @@ def test_neon_rejects_invalid_leaderboards():
                 await backend.list_guild_leaderboard(123, limit=101)
         finally:
             await backend.close()
+    run(scenario())
+
+
+def test_neon_save_writes_balance_events_in_the_same_call():
+    async def scenario():
+        factory = PoolFactory()
+        backend = NeonScopedBackend(DSN, pool_factory=factory)
+        await backend.start()
+        try:
+            event = BalanceEvent(
+                guild_id=123,
+                user_id=42,
+                delta_grams=250,
+                delta_cash=-5,
+                reason="daily_claim",
+                grams_after=750,
+                cash_after=10,
+                created_at=datetime(2026, 12, 11, tzinfo=timezone.utc),
+            )
+            await backend.save_many(
+                {guild_profile_key(123, 42): {"grams": 750}},
+                [event],
+            )
+            writes = [
+                (sql, args) for kind, sql, args in factory.conn.operations
+                if "idle_grow_save_scoped_records" in sql
+            ]
+            assert len(writes) == 1
+            sql, params = writes[0]
+            assert "$1::jsonb,$2::jsonb,$3::jsonb,$4::jsonb" in sql
+            assert len(params) == 4
+            events = json.loads(params[3])
+            assert events == [{
+                "guild_id": 123,
+                "user_id": 42,
+                "delta_grams": 250,
+                "delta_cash": -5,
+                "reason": "daily_claim",
+                "grams_after": 750,
+                "cash_after": 10,
+                "created_at": "2026-12-11T00:00:00+00:00",
+            }]
+        finally:
+            await backend.close()
+
     run(scenario())

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from persistence_contracts import NOTIFICATION_BATCH_RPC, REQUIRED_SCHEMA_VERSION
+from persistence_contracts import NOTIFICATION_BATCH_RPC
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,7 +10,6 @@ MIGRATION = ROOT / "migrations" / "004_batched_notification_candidates.sql"
 def test_notification_batch_migration_matches_backend_contract():
     source = MIGRATION.read_text(encoding="utf-8")
 
-    assert REQUIRED_SCHEMA_VERSION == "004_batched_notification_candidates"
     assert NOTIFICATION_BATCH_RPC == "idle_grow_list_notification_candidates"
     assert "idle_grow_has_pending_notification_work" in source
     assert "notification_categories,plant_ready" in source
@@ -24,6 +23,6 @@ def test_notification_batch_migration_matches_backend_contract():
     assert "returns table" in source
     assert "from public, anon, authenticated" in source
     assert "to service_role" in source
-    assert f"values ('{REQUIRED_SCHEMA_VERSION}')" in source
+    assert "values ('004_batched_notification_candidates')" in source
     assert source.lstrip().startswith("begin;")
     assert source.rstrip().endswith("commit;")

@@ -56,7 +56,7 @@ def test_neon_selection_starts_backend_and_manager(monkeypatch):
         async def load(self, _key):
             return None
 
-        async def save_many(self, _records):
+        async def save_many(self, _records, balance_events=()):
             return None
 
     monkeypatch.setattr(persistence_bootstrap, "NeonScopedBackend", FakeNeon)

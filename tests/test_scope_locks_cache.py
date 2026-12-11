@@ -14,7 +14,7 @@ class MemoryBackend:
         value = self.records.get(key.cache_key)
         return deepcopy(value) if value is not None else None
 
-    async def save_many(self, records):
+    async def save_many(self, records, balance_events=()):
         for key, value in records.items():
             self.records[key.cache_key] = deepcopy(dict(value))
 
