@@ -207,6 +207,18 @@ class GameHubView(discord.ui.View):
         if followup is not None:
             await followup.send(message, ephemeral=True)
 
+    async def _reject_replayed_action(
+        self,
+        interaction: discord.Interaction,
+    ) -> None:
+        message = "⏳ That press was already handled. No duplicate action was started."
+        if not interaction.response.is_done():
+            await interaction.response.send_message(message, ephemeral=True)
+            return
+        followup = getattr(interaction, "followup", None)
+        if followup is not None:
+            await followup.send(message, ephemeral=True)
+
     async def dispatch_action(
         self,
         interaction: discord.Interaction,
@@ -754,7 +766,21 @@ class GameHubView(discord.ui.View):
         via the lock owner, never re-acquired), while modal submits —
         which bypass interaction_check entirely — acquire it here or
         are rejected visibly when another action holds it (finding D3).
+
+        Every run first claims its interaction id with the cog (finding
+        D19): a re-delivered press (gateway resume, client retry) is
+        acknowledged without re-executing. Navigation, selects and
+        refresh never pass through here, so they are never deduped.
         """
+        interaction_id = getattr(interaction, "id", None)
+        claim = getattr(self.cog, "claim_interaction", None)
+        if (
+            callable(claim)
+            and isinstance(interaction_id, int)
+            and not isinstance(interaction_id, bool)
+            and not claim(interaction_id)
+        ):
+            return await self._reject_replayed_action(interaction)
         if (
             command_name in HUB_LOCKED_PANEL_COMMANDS
             and self._action_lock_owner is not asyncio.current_task()
@@ -1128,6 +1154,14 @@ def _welcome_back_summary(profile: dict, world: dict, *, now: float, away_second
 PANEL_LOCK_IDLE_SECONDS = 900.0
 PANEL_LOCK_SWEEP_INTERVAL_SECONDS = 60.0
 
+# Press-replay dedupe window (finding D19): Discord can re-deliver a
+# component interaction (gateway resume, client retry), and a replayed
+# mutating press would otherwise execute twice. Re-deliveries arrive
+# within seconds of the original, so a short in-memory window is
+# enough; nothing is persisted and the registry is size-capped.
+INTERACTION_DEDUPE_WINDOW_SECONDS = 120.0
+INTERACTION_DEDUPE_MAX_ENTRIES = 512
+
 
 class GameHub(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
@@ -1135,6 +1169,36 @@ class GameHub(commands.Cog):
         self._panel_locks: dict[tuple[int, int], asyncio.Lock] = {}
         self._panel_lock_seen: dict[tuple[int, int], float] = {}
         self._panel_lock_swept_at = 0.0
+        self._claimed_interactions: dict[int, float] = {}
+
+    def claim_interaction(
+        self, interaction_id: int, *, now: float | None = None
+    ) -> bool:
+        """Claim an interaction id for execution; False if it is a replay.
+
+        The first delivery of an id inside the dedupe window returns
+        True and is recorded; any re-delivery returns False. Expired
+        entries are dropped on each claim and the registry is capped at
+        INTERACTION_DEDUPE_MAX_ENTRIES, oldest first, so it stays
+        bounded under a replay flood.
+        """
+        moment = time.monotonic() if now is None else now
+        cutoff = moment - INTERACTION_DEDUPE_WINDOW_SECONDS
+        for stale in [
+            key for key, seen in self._claimed_interactions.items() if seen < cutoff
+        ]:
+            del self._claimed_interactions[stale]
+        key = int(interaction_id)
+        if key in self._claimed_interactions:
+            return False
+        self._claimed_interactions[key] = moment
+        while len(self._claimed_interactions) > INTERACTION_DEDUPE_MAX_ENTRIES:
+            oldest = min(
+                self._claimed_interactions,
+                key=self._claimed_interactions.get,
+            )
+            del self._claimed_interactions[oldest]
+        return True
 
     def panel_lock(self, guild_id: int, owner_id: int) -> asyncio.Lock:
         """The single-flight action lock for one player's panel.
