@@ -43,6 +43,9 @@ def test_neon_selection_starts_backend_and_manager(monkeypatch):
         async def start(self):
             self.opened = True
 
+        async def acquire_single_instance_lock(self):
+            assert self.opened
+
         async def verify_schema(self):
             assert self.opened
             self.verified = True
@@ -83,6 +86,9 @@ def test_neon_failed_schema_check_closes_connection_pool(monkeypatch):
             pass
 
         async def start(self):
+            pass
+
+        async def acquire_single_instance_lock(self):
             pass
 
         async def verify_schema(self):

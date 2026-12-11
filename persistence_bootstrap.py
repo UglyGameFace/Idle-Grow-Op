@@ -44,6 +44,10 @@ async def build_scoped_database(
     await backend.start()
 
     try:
+        # Fail closed before anything can serve: if another live process
+        # already holds the single-instance lock, startup aborts here —
+        # before schema use, command sync, or any background loop.
+        await backend.acquire_single_instance_lock()
         await backend.verify_schema()
         manager = ScopedDatabaseManager(backend, flush_interval=flush_interval)
         await manager.start()
