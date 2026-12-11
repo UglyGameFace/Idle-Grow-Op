@@ -118,3 +118,20 @@ def test_responder_defer_reflects_the_wrapped_invocation():
     assert wrapped.defer is defer
 
 
+def test_responder_reset_cooldown_prefers_panel_reset_over_command():
+    # Audit C7: on the non-Context path the panel refund must win
+    # whenever it is set. The command fallback would be called with
+    # this responder where a Context is expected, so a responder
+    # carrying both must never reach it.
+    command_calls = []
+    command = SimpleNamespace(
+        reset_cooldown=lambda ctx: command_calls.append(ctx)
+    )
+    responder = GameResponder(SimpleNamespace(), _interaction(), command)
+    panel_calls = []
+    responder._panel_reset = lambda: panel_calls.append(True)
+
+    responder.reset_cooldown()
+
+    assert panel_calls == [True]
+    assert command_calls == []
