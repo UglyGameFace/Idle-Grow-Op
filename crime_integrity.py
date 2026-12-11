@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from economy_integrity import require_positive_amount
+from economy_integrity import percentage_of, require_positive_amount
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,7 @@ def calculate_launder_outcome(requested: Any, *, dirty_balance: Any, fee_rate: f
     if not 0 <= fee_rate < 1:
         raise ValueError("fee rate must be between zero and one")
 
-    fee = int(amount * fee_rate)
+    fee = percentage_of(amount, fee_rate)
     clean = amount - fee
     return LaunderOutcome(dirty_spent=amount, fee=fee, clean_received=clean)
 
@@ -50,7 +50,7 @@ def calculate_robbery_transfer(victim_balance: Any, fraction: float) -> int:
     if not 0 < fraction <= 1:
         raise ValueError("robbery fraction must be between zero and one")
 
-    return min(wallet, max(1, int(wallet * fraction)))
+    return min(wallet, max(1, percentage_of(wallet, fraction)))
 
 
 def calculate_crew_payout(total: Any, member_count: Any, *, bank_rate: float = 0.30) -> CrewPayout:
@@ -59,7 +59,7 @@ def calculate_crew_payout(total: Any, member_count: Any, *, bank_rate: float = 0
     if not 0 <= bank_rate <= 1:
         raise ValueError("bank rate must be between zero and one")
 
-    bank_gain = int(payout * bank_rate)
+    bank_gain = percentage_of(payout, bank_rate)
     available = payout - bank_gain
     member_gain = available // members
     distributed = bank_gain + member_gain * members
@@ -87,8 +87,8 @@ def calculate_raid_outcome(
     if not 0 <= attacker_keep_rate <= 1:
         raise ValueError("attacker keep rate must be between zero and one")
 
-    stolen = min(defender, cap, int(defender * steal_rate))
-    attacker_gain = int(stolen * attacker_keep_rate)
+    stolen = min(defender, cap, percentage_of(defender, steal_rate))
+    attacker_gain = percentage_of(stolen, attacker_keep_rate)
     fee = stolen - attacker_gain
     return RaidOutcome(
         stolen=stolen,

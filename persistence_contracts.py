@@ -14,7 +14,7 @@ from persistence_scope import (
 )
 
 
-REQUIRED_SCHEMA_VERSION = "005_balance_ledger"
+REQUIRED_SCHEMA_VERSION = "006_grams_nonnegative_check"
 ATOMIC_SAVE_RPC = "idle_grow_save_scoped_records"
 BALANCE_EVENTS_TABLE = "balance_events"
 BALANCE_EVENT_COLUMNS = {
