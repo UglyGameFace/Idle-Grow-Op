@@ -279,6 +279,23 @@ class HubAuctionListModal(HubActionModal):
                 "❌ Prices must be whole numbers.",
                 ephemeral=True,
             )
+        # Mirror validate_auction_prices at the modal layer (audit C5);
+        # the handler keeps its own validation as the backstop.
+        if start_price <= 0:
+            return await interaction.response.send_message(
+                "❌ Starting price must be positive.",
+                ephemeral=True,
+            )
+        if buyout < 0:
+            return await interaction.response.send_message(
+                "❌ Buyout price cannot be negative.",
+                ephemeral=True,
+            )
+        if buyout and buyout < start_price:
+            return await interaction.response.send_message(
+                "❌ Buyout price cannot be lower than the starting price.",
+                ephemeral=True,
+            )
         await self.hub_view.run_command(
             interaction,
             "auction list",
@@ -660,6 +677,13 @@ class HubCasinoBetModal(HubActionModal):
             except ValueError:
                 return await interaction.response.send_message(
                     "❌ Cashout multiplier must be a number.",
+                    ephemeral=True,
+                )
+            # The handler clamps silently to this range (audit C4);
+            # reject at the modal so the player hears about it instead.
+            if not 1.1 <= cashout <= 50.0:
+                return await interaction.response.send_message(
+                    "❌ Cashout multiplier must be between 1.1 and 50.0.",
                     ephemeral=True,
                 )
             return await self.hub_view.run_command(
