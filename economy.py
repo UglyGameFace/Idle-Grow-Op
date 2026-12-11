@@ -45,6 +45,10 @@ from world_modes import (
 
 logger = logging.getLogger(__name__)
 
+#: Discord caps a select at 25 options; the shop item select pages
+#: through the category at this size instead of truncating (finding D16).
+SHOP_PAGE_SIZE = 25
+
 
 def _shop_section(item: dict) -> str:
     item_type = str(item.get("type", "misc"))
@@ -79,6 +83,7 @@ class ShopCategorySelect(discord.ui.Select):
         view.category = self.values[0]
         view.selected_item = None
         view.purchase_quantity = "1"
+        view.item_page = 0
         await view.refresh(interaction)
 
 
@@ -139,14 +144,12 @@ class ShopQuantitySelect(discord.ui.Select):
 
 class ShopItemSelect(discord.ui.Select):
     def __init__(self, view: "ShopView", profile: dict) -> None:
-        items = [
-            (name, item)
-            for name, item in SHOP_ITEMS.items()
-            if view.category == "all" or _shop_section(item) == view.category
-        ]
+        items = view.category_items()
+        page_count = view.item_page_count()
+        start = view.item_page * SHOP_PAGE_SIZE
         level = max(1, int(profile.get("level", 1) or 1))
         options = []
-        for name, item in items[:25]:
+        for name, item in items[start : start + SHOP_PAGE_SIZE]:
             cost = _shop_price(item)
             required = max(1, int(item.get("level_req", 1) or 1))
             owned = inv_get(profile, name)
@@ -174,8 +177,15 @@ class ShopItemSelect(discord.ui.Select):
                     description="Choose another category.",
                 )
             ]
+        placeholder = "Choose an item to inspect or buy…"
+        if page_count > 1:
+            # The paging must be visible, never silent (finding D16).
+            placeholder = (
+                f"Choose an item… page {view.item_page + 1} of {page_count} "
+                "(use ◀ ▶ below for more)"
+            )
         super().__init__(
-            placeholder="Choose an item to inspect or buy…",
+            placeholder=placeholder,
             min_values=1,
             max_values=1,
             options=options,
@@ -208,8 +218,21 @@ class ShopView(discord.ui.View):
         self.category = category if category in {"all", "seeds", "equipment", "misc"} else "all"
         self.selected_item: str | None = None
         self.purchase_quantity: str = "1"
+        self.item_page: int = 0
         self.message = None
         self._purchase_lock = asyncio.Lock()
+
+    def category_items(self) -> list:
+        """The (name, item) pairs in the current category, in catalog order."""
+        return [
+            (name, item)
+            for name, item in SHOP_ITEMS.items()
+            if self.category == "all" or _shop_section(item) == self.category
+        ]
+
+    def item_page_count(self) -> int:
+        count = len(self.category_items())
+        return max(1, (count + SHOP_PAGE_SIZE - 1) // SHOP_PAGE_SIZE)
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id:
@@ -245,7 +268,7 @@ class ShopView(discord.ui.View):
         if not isinstance(data, dict):
             return False
         custom_id = data.get("custom_id")
-        if custom_id in {"shop:category", "shop:item", "shop:quantity", "shop:refresh", "shop:close"}:
+        if custom_id in {"shop:category", "shop:item", "shop:quantity", "shop:refresh", "shop:close", "shop:prev", "shop:next"}:
             return True
         # Select menus carry a select component_type (3/5/6/7/8).
         return data.get("component_type") in (3, 5, 6, 7, 8)
@@ -261,6 +284,7 @@ class ShopView(discord.ui.View):
             return None
 
     def rebuild(self, profile: dict) -> None:
+        self.item_page = min(self.item_page, self.item_page_count() - 1)
         self.clear_items()
         self.add_item(ShopCategorySelect(self))
         self.add_item(ShopItemSelect(self, profile))
@@ -296,6 +320,35 @@ class ShopView(discord.ui.View):
         )
         close.callback = self.close_button
         self.add_item(close)
+
+        page_count = self.item_page_count()
+        prev_button = discord.ui.Button(
+            label="◀ Prev",
+            style=discord.ButtonStyle.secondary,
+            row=3,
+            disabled=self.item_page <= 0,
+            custom_id="shop:prev",
+        )
+        prev_button.callback = self.page_prev
+        self.add_item(prev_button)
+
+        next_button = discord.ui.Button(
+            label="Next ▶",
+            style=discord.ButtonStyle.secondary,
+            row=3,
+            disabled=self.item_page >= page_count - 1,
+            custom_id="shop:next",
+        )
+        next_button.callback = self.page_next
+        self.add_item(next_button)
+
+    async def page_prev(self, interaction: discord.Interaction) -> None:
+        self.item_page = max(0, self.item_page - 1)
+        await self.refresh(interaction)
+
+    async def page_next(self, interaction: discord.Interaction) -> None:
+        self.item_page = min(self.item_page_count() - 1, self.item_page + 1)
+        await self.refresh(interaction)
 
     async def state(self):
         return await self.cog._profile_for(self.guild_id, self.owner_id)
