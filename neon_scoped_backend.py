@@ -1,6 +1,7 @@
 """Neon PostgreSQL implementation of Idle Grow's scoped persistence contract."""
 
 import json
+import logging
 from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
@@ -15,14 +16,27 @@ from persistence_contracts import (
 from persistence_scope import RecordKey
 
 
+logger = logging.getLogger(__name__)
+
+
 class NeonSchemaError(RuntimeError):
     """The expected Idle Grow PostgreSQL schema is unavailable."""
+
+
+class SingleInstanceLockError(RuntimeError):
+    """Another live process already holds the single-instance lock."""
+
+
+# Session-level Postgres advisory lock key ("IGRO" in ASCII hex). One fixed
+# key for the whole game: whichever process holds it is the only live
+# instance, and every other process must refuse to serve.
+SINGLE_INSTANCE_LOCK_KEY = 0x4947524F
 
 
 class NeonScopedBackend:
     """Bounded async connection pool for the Neon PostgreSQL database."""
 
-    def __init__(self, dsn: str, *, pool_factory=None):
+    def __init__(self, dsn: str, *, pool_factory=None, connection_factory=None):
         address = urlsplit(str(dsn or ""))
         if (
             address.scheme not in {"postgres", "postgresql"}
@@ -32,7 +46,9 @@ class NeonScopedBackend:
             raise ValueError("IDLE_NEON_DATABASE_URL must be a Neon PostgreSQL URL")
         self._dsn = dsn
         self._pool_factory = pool_factory
+        self._connection_factory = connection_factory
         self._pool = None
+        self._lock_conn = None
 
     async def start(self) -> None:
         if self._pool is not None:
@@ -52,7 +68,60 @@ class NeonScopedBackend:
             server_settings={"application_name": "idle-grow-op"},
         )
 
+    async def acquire_single_instance_lock(self) -> None:
+        """Hold the game's single-instance advisory lock for this process.
+
+        The lock is session-level, so it lives on a dedicated connection
+        that is never pooled: the pool recycles connections after 45 idle
+        seconds, which would silently drop the lock. This connection stays
+        open for the process lifetime and is released only by close().
+        """
+        if self._lock_conn is not None:
+            raise RuntimeError("single-instance lock is already held")
+        factory = self._connection_factory
+        if factory is None:
+            import asyncpg
+
+            factory = asyncpg.connect
+        conn = await factory(
+            dsn=self._dsn,
+            timeout=15,
+            server_settings={"application_name": "idle-grow-op-lock"},
+        )
+        try:
+            acquired = await conn.fetchval(
+                "SELECT pg_try_advisory_lock($1)", SINGLE_INSTANCE_LOCK_KEY
+            )
+        except Exception:
+            await conn.close()
+            raise
+        if not acquired:
+            await conn.close()
+            logger.error(
+                "Single-instance advisory lock is held by another live "
+                "process — refusing to start a second instance"
+            )
+            raise SingleInstanceLockError(
+                "single-instance advisory lock is held by another process"
+            )
+        self._lock_conn = conn
+        logger.info(
+            "Single-instance advisory lock acquired (key=%d) — this "
+            "process is the only live instance",
+            SINGLE_INSTANCE_LOCK_KEY,
+        )
+
     async def close(self) -> None:
+        lock_conn, self._lock_conn = self._lock_conn, None
+        if lock_conn is not None:
+            try:
+                await lock_conn.fetchval(
+                    "SELECT pg_advisory_unlock($1)", SINGLE_INSTANCE_LOCK_KEY
+                )
+            except Exception:
+                # Closing the connection releases the session lock anyway.
+                pass
+            await lock_conn.close()
         pool, self._pool = self._pool, None
         if pool is not None:
             await pool.close()
