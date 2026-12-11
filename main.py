@@ -1,9 +1,12 @@
 import asyncio
+import hashlib
+import json
 import logging
 import os
 import platform
 import signal
 import traceback
+from pathlib import Path
 
 import discord
 from discord import app_commands
@@ -48,6 +51,49 @@ GAME_EXTENSIONS = (
 
 COMMAND_SYNC_ATTEMPTS = 3
 COMMAND_SYNC_RETRY_SECONDS = 5
+# Hash of the last tree a successful sync published, kept in a small
+# state record next to the snapshots. A boot whose pruned tree hashes
+# to the same value skips the sync entirely (finding D17): syncing an
+# unchanged tree on every boot — up to COMMAND_SYNC_ATTEMPTS calls per
+# boot in a crash loop — burns Discord's daily registration budget
+# for nothing.
+COMMAND_SYNC_STATE_PATH = (
+    Path(__file__).resolve().parent / "backups" / "command-sync-state.json"
+)
+
+
+def _command_tree_hash(commands) -> str:
+    """Stable hash of the pruned tree's publishable payloads."""
+    payloads = []
+    for command in commands:
+        to_dict = getattr(command, "to_dict", None)
+        payloads.append(
+            to_dict() if callable(to_dict) else {"name": getattr(command, "name", "")}
+        )
+    blob = json.dumps(payloads, sort_keys=True, default=str).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()
+
+
+def _stored_command_tree_hash() -> str | None:
+    try:
+        data = json.loads(COMMAND_SYNC_STATE_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    value = data.get("tree_hash") if isinstance(data, dict) else None
+    return value if isinstance(value, str) else None
+
+
+def _store_command_tree_hash(tree_hash: str) -> None:
+    try:
+        COMMAND_SYNC_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        COMMAND_SYNC_STATE_PATH.write_text(
+            json.dumps({"tree_hash": tree_hash}), encoding="utf-8"
+        )
+    except OSError:
+        logger.warning(
+            "Could not persist the command-sync state; the next boot will sync again",
+            exc_info=True,
+        )
 # The game is button-only: /idle is the single public slash command and
 # it opens the panel where everything lives. Every other command stays
 # registered in the framework (the panel dispatches the same callbacks
@@ -108,6 +154,15 @@ async def sync_global_commands(
             + ", ".join(sorted(stale_local))
         )
 
+    tree_hash = _command_tree_hash(local_commands)
+    if _stored_command_tree_hash() == tree_hash:
+        logger.info(
+            "Command tree unchanged since the last successful sync "
+            "(hash %s); skipping sync",
+            tree_hash[:12],
+        )
+        return local_commands
+
     last_error: discord.HTTPException | None = None
     for attempt in range(1, COMMAND_SYNC_ATTEMPTS + 1):
         try:
@@ -150,6 +205,7 @@ async def sync_global_commands(
             len(synced),
             ", ".join(sorted(synced_names)),
         )
+        _store_command_tree_hash(tree_hash)
         return synced
 
     raise RuntimeError(
@@ -178,6 +234,23 @@ class IdleGrowBot(commands.Bot):
                 "Global command sync failed after login; "
                 "continuing with the Discord gateway so existing commands stay usable"
             )
+            # Surface the failure through the bot's existing error
+            # reporting path, not only the log (finding D17). The
+            # reporter is guild-scoped; a global sync failure has no
+            # guild, so it lands in the error log via that path.
+            reporter = getattr(self, "report_command_error", None)
+            if callable(reporter):
+                try:
+                    await reporter(
+                        guild_id=None,
+                        title="Global command sync failure",
+                        description=(
+                            "Command sync failed after login; the bot is "
+                            "online with the previously published tree."
+                        ),
+                    )
+                except Exception:
+                    logger.exception("Failed to report the command sync failure")
         else:
             self.command_sync_succeeded = True
 
