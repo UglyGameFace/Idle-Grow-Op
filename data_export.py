@@ -12,6 +12,7 @@ newest KEEP_SNAPSHOTS are retained. The weekly loop skips writing when
 the newest snapshot is younger than MIN_SNAPSHOT_AGE, so bot restarts
 (which fire loops immediately) can't churn the rotation.
 """
+import asyncio
 import gzip
 import json
 import time
@@ -55,6 +56,14 @@ async def write_snapshot(db, directory: Path = SNAPSHOT_DIR, *, force: bool = Fa
         "counts": {table: len(rows) for table, rows in records.items()},
         "records": records,
     }
+    # Serialising and compressing the whole database grows with the
+    # player count; doing it inline stalled the event loop (and every
+    # interaction's response window) for the duration (finding D10).
+    return await asyncio.to_thread(_write_snapshot_blob, payload, directory)
+
+
+def _write_snapshot_blob(payload: dict, directory: Path) -> Path:
+    """Serialise, compress and write one snapshot file (blocking I/O)."""
     directory.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
     path = directory / f"{SNAPSHOT_PREFIX}{stamp}.json.gz"
