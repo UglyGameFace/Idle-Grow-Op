@@ -830,20 +830,23 @@ class Economy(commands.Cog):
         scope, user = await self._profile(ctx)
         if await jail_guard(ctx, user, "sell"):
             return
-        world = await self.bot.db.get_world(scope.scope_id)
-        market_multiplier = effective_market_multiplier(world, scope)
-        district_multiplier = 1.0
-        district = world.get("district", {})
-        if (
-            scope.multiplayer
-            and district.get("owner_crew_id") == user.get("crew_id")
-            and time.time() < float(district.get("expires_at", 0) or 0)
-        ):
-            district_multiplier = max(1.0, float(district.get("multiplier", 1.10)))
         sold_log = []
         total_earnings = 0
         sale_error = None
         async with self.bot.db.scope_lock(scope.scope_id):
+            # Market state is read inside the lock (audit C8): a price
+            # tick landing while this sale waited for the lock is the
+            # price the sale must get, not the stale pre-lock snapshot.
+            world = await self.bot.db.get_world(scope.scope_id)
+            market_multiplier = effective_market_multiplier(world, scope)
+            district_multiplier = 1.0
+            district = world.get("district", {})
+            if (
+                scope.multiplayer
+                and district.get("owner_crew_id") == user.get("crew_id")
+                and time.time() < float(district.get("expires_at", 0) or 0)
+            ):
+                district_multiplier = max(1.0, float(district.get("multiplier", 1.10)))
             stash = user.setdefault("flower_stash", {})
             if amount.lower() == "all":
                 sale_items = [(name, max(0, int(qty))) for name, qty in list(stash.items()) if int(qty) > 0]
@@ -906,20 +909,21 @@ class Economy(commands.Cog):
         scope, user = await self._profile(ctx)
         if await jail_guard(ctx, user, "sell"):
             return
-        world = await self.bot.db.get_world(scope.scope_id)
-        market_multiplier = effective_market_multiplier(world, scope)
-        district_multiplier = 1.0
-        district = world.get("district", {})
-        if (
-            scope.multiplayer
-            and district.get("owner_crew_id") == user.get("crew_id")
-            and time.time() < float(district.get("expires_at", 0) or 0)
-        ):
-            district_multiplier = max(1.0, float(district.get("multiplier", 1.10)))
         sold_log = []
         total_earnings = 0
         sale_error = None
         async with self.bot.db.scope_lock(scope.scope_id):
+            # Market state is read inside the lock (audit C8), as in sell.
+            world = await self.bot.db.get_world(scope.scope_id)
+            market_multiplier = effective_market_multiplier(world, scope)
+            district_multiplier = 1.0
+            district = world.get("district", {})
+            if (
+                scope.multiplayer
+                and district.get("owner_crew_id") == user.get("crew_id")
+                and time.time() < float(district.get("expires_at", 0) or 0)
+            ):
+                district_multiplier = max(1.0, float(district.get("multiplier", 1.10)))
             stash = user.setdefault("concentrates", {})
             if amount.lower() == "all":
                 sale_items = [(name, max(0, int(qty))) for name, qty in list(stash.items()) if int(qty) > 0]
