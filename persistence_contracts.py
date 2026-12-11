@@ -14,8 +14,13 @@ from persistence_scope import (
 )
 
 
-REQUIRED_SCHEMA_VERSION = "004_batched_notification_candidates"
+REQUIRED_SCHEMA_VERSION = "005_balance_ledger"
 ATOMIC_SAVE_RPC = "idle_grow_save_scoped_records"
+BALANCE_EVENTS_TABLE = "balance_events"
+BALANCE_EVENT_COLUMNS = {
+    "id", "guild_id", "user_id", "delta_grams", "delta_cash",
+    "reason", "grams_after", "cash_after", "created_at",
+}
 NOTIFICATION_BATCH_RPC = "idle_grow_list_notification_candidates"
 CASINO_PROFIT_METRICS = {
     "casino_total_profit",

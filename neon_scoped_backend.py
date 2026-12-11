@@ -2,18 +2,21 @@
 
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 from urllib.parse import urlsplit
 
 from persistence_contracts import (
     ATOMIC_SAVE_RPC,
+    BALANCE_EVENT_COLUMNS,
+    BALANCE_EVENTS_TABLE,
     CASINO_PROFIT_METRICS,
     NOTIFICATION_BATCH_RPC,
     REQUIRED_SCHEMA_VERSION,
     table_and_filters,
 )
 from persistence_scope import RecordKey
+from persistence_store import BalanceEvent
 
 
 logger = logging.getLogger(__name__)
@@ -140,6 +143,7 @@ class NeonScopedBackend:
                 *CASINO_PROFIT_METRICS,
             },
             "guild_worlds": {"guild_id", "data"},
+            BALANCE_EVENTS_TABLE: set(BALANCE_EVENT_COLUMNS),
         }
         async with self._ready_pool().acquire() as conn:
             version = await conn.fetchval(
@@ -162,7 +166,7 @@ class NeonScopedBackend:
                         + ", ".join(sorted(expected - actual))
                     )
             for signature in (
-                f"public.{ATOMIC_SAVE_RPC}(jsonb,jsonb,jsonb)",
+                f"public.{ATOMIC_SAVE_RPC}(jsonb,jsonb,jsonb,jsonb)",
                 f"public.{NOTIFICATION_BATCH_RPC}(bigint[])",
             ):
                 if not await conn.fetchval(
@@ -219,8 +223,12 @@ class NeonScopedBackend:
                 snapshot[table] = records
         return snapshot
 
-    async def save_many(self, records: Mapping[RecordKey, Mapping[str, Any]]) -> None:
-        if not records:
+    async def save_many(
+        self,
+        records: Mapping[RecordKey, Mapping[str, Any]],
+        balance_events: Sequence[BalanceEvent] = (),
+    ) -> None:
+        if not records and not balance_events:
             return
         payload = {
             "global_accounts": [], "guild_profiles": [], "guild_worlds": [],
@@ -232,12 +240,52 @@ class NeonScopedBackend:
             json.dumps(payload[table], ensure_ascii=False, separators=(",", ":"))
             for table in ("global_accounts", "guild_profiles", "guild_worlds")
         ]
-        # Existing PostgreSQL function commits all three groups atomically.
+        params.append(
+            json.dumps(
+                [
+                    {
+                        "guild_id": event.guild_id,
+                        "user_id": event.user_id,
+                        "delta_grams": event.delta_grams,
+                        "delta_cash": event.delta_cash,
+                        "reason": event.reason,
+                        "grams_after": event.grams_after,
+                        "cash_after": event.cash_after,
+                        "created_at": event.created_at.isoformat(),
+                    }
+                    for event in balance_events
+                ],
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+        )
+        # The 4-argument save function commits the record groups and the
+        # balance events in one transaction: a profile write and its
+        # ledger rows land together or not at all.
         async with self._ready_pool().acquire() as conn:
             await conn.fetchval(
-                f"SELECT public.{ATOMIC_SAVE_RPC}($1::jsonb,$2::jsonb,$3::jsonb)",
+                f"SELECT public.{ATOMIC_SAVE_RPC}"
+                "($1::jsonb,$2::jsonb,$3::jsonb,$4::jsonb)",
                 *params,
             )
+
+    async def list_balance_events(
+        self, guild_id: Any, user_id: Any, *, limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        """Recent ledger rows for one player, newest first. Read-only."""
+        guild_id = self._positive_int(guild_id, "guild_id")
+        user_id = self._positive_int(user_id, "user_id")
+        if not 1 <= limit <= 500:
+            raise ValueError("limit must be between 1 and 500")
+        async with self._ready_pool().acquire() as conn:
+            rows = await conn.fetch(
+                f"SELECT id,guild_id,user_id,delta_grams,delta_cash,reason,"
+                f"grams_after,cash_after,created_at "
+                f"FROM public.{BALANCE_EVENTS_TABLE} "
+                "WHERE guild_id=$1 AND user_id=$2 ORDER BY id DESC LIMIT $3",
+                guild_id, user_id, limit,
+            )
+        return [dict(row) for row in rows]
 
     async def _list_metric(
         self, guild_id: Any, metric: str, limit: int, *, clamp: bool = True,

@@ -28,7 +28,7 @@ class FakeBackend:
     async def load(self, key):
         return None
 
-    async def save_many(self, records):
+    async def save_many(self, records, balance_events=()):
         self.calls.append("save_many")
 
     async def load_all(self):
@@ -61,7 +61,7 @@ def test_export_requires_backend_support():
         async def load(self, key):
             return None
 
-        async def save_many(self, records):
+        async def save_many(self, records, balance_events=()):
             return None
 
     manager = make_manager(BareBackend())
