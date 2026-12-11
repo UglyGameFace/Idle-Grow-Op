@@ -27,8 +27,29 @@ from setup_shared import (
 if TYPE_CHECKING:
     from setup import Setup
 
+
+def _select_defaults(ids, value_type: discord.SelectDefaultValueType):
+    """Build select default_values from configured snowflake ids.
+
+    Entity selects (channel/role/user) show their current value only when
+    it is passed back as a default — the same pattern the hub's player
+    picker uses. Unparseable or non-positive entries are dropped.
+    """
+    defaults = []
+    for raw in ids:
+        try:
+            snowflake = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if snowflake > 0:
+            defaults.append(
+                discord.SelectDefaultValue(id=snowflake, type=value_type)
+            )
+    return defaults
+
+
 class ErrorLogChannelSelect(discord.ui.ChannelSelect):
-    def __init__(self, view: "SetupView") -> None:
+    def __init__(self, view: "SetupView", *, configured_id: int | None = None) -> None:
         self.setup_view = view
         super().__init__(
             placeholder="Choose an error logging channel…",
@@ -36,6 +57,10 @@ class ErrorLogChannelSelect(discord.ui.ChannelSelect):
             min_values=1,
             max_values=1,
             row=0,
+            default_values=_select_defaults(
+                [configured_id] if configured_id else [],
+                discord.SelectDefaultValueType.channel,
+            ),
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
@@ -50,7 +75,7 @@ class ErrorLogChannelSelect(discord.ui.ChannelSelect):
 
 
 class ConfiguredChannelSelect(discord.ui.ChannelSelect):
-    def __init__(self, view: "ChannelConfigView") -> None:
+    def __init__(self, view: "ChannelConfigView", *, configured_id: int | None = None) -> None:
         self.config_view = view
         super().__init__(
             placeholder=f"Choose the {view.purpose.label.lower()}…",
@@ -58,6 +83,10 @@ class ConfiguredChannelSelect(discord.ui.ChannelSelect):
             min_values=1,
             max_values=1,
             row=0,
+            default_values=_select_defaults(
+                [configured_id] if configured_id else [],
+                discord.SelectDefaultValueType.channel,
+            ),
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
@@ -105,13 +134,17 @@ class OwnedSetupView(discord.ui.View):
 
 
 class AnnouncementRoleSelect(discord.ui.RoleSelect):
-    def __init__(self, view: "ChannelConfigView") -> None:
+    def __init__(self, view: "ChannelConfigView", *, configured_id: int | None = None) -> None:
         self.config_view = view
         super().__init__(
             placeholder="Optional role to ping for real announcements…",
             min_values=1,
             max_values=1,
             row=3,
+            default_values=_select_defaults(
+                [configured_id] if configured_id else [],
+                discord.SelectDefaultValueType.role,
+            ),
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
@@ -130,6 +163,11 @@ class AnnouncementRoleSelect(discord.ui.RoleSelect):
                 ephemeral=True,
             )
             return
+        # The panel re-renders with this same view after the save, so the
+        # picker must already carry the newly picked value as its default.
+        self.default_values = _select_defaults(
+            [role.id], discord.SelectDefaultValueType.role
+        )
         await self.config_view.cog.set_channel_setting(
             guild.id,
             ANNOUNCEMENT_ROLE_KEY,
@@ -167,6 +205,9 @@ class ClearAnnouncementRoleButton(discord.ui.Button):
             ANNOUNCEMENT_ROLE_KEY,
             None,
         )
+        for item in self.config_view.children:
+            if isinstance(item, AnnouncementRoleSelect):
+                item.default_values = []
         await interaction.response.edit_message(
             embed=await self.config_view.cog.build_channel_panel(
                 guild,
@@ -183,13 +224,20 @@ class ChannelConfigView(OwnedSetupView):
         owner_id: int,
         guild_id: int,
         purpose: ChannelPurpose,
+        *,
+        configured_channel: int | None = None,
+        configured_role_id: int | None = None,
     ) -> None:
         super().__init__(owner_id, guild_id)
         self.cog = cog
         self.purpose = purpose
-        self.add_item(ConfiguredChannelSelect(self))
+        self.add_item(
+            ConfiguredChannelSelect(self, configured_id=configured_channel)
+        )
         if self.purpose.key == ANNOUNCEMENT_CHANNEL_KEY:
-            self.add_item(AnnouncementRoleSelect(self))
+            self.add_item(
+                AnnouncementRoleSelect(self, configured_id=configured_role_id)
+            )
             self.add_item(ClearAnnouncementRoleButton(self))
 
     async def save(
@@ -213,6 +261,13 @@ class ChannelConfigView(OwnedSetupView):
             )
             return
         await self.cog.set_channel_setting(guild.id, self.purpose.key, channel.id)
+        # The panel re-renders with this same view after the save, so the
+        # picker must already carry the newly saved value as its default.
+        for item in self.children:
+            if isinstance(item, ConfiguredChannelSelect):
+                item.default_values = _select_defaults(
+                    [channel.id], discord.SelectDefaultValueType.channel
+                )
         await interaction.response.edit_message(
             embed=await self.cog.build_channel_panel(guild, self.purpose),
             view=self,
@@ -343,6 +398,9 @@ class ChannelConfigView(OwnedSetupView):
             )
             return
         await self.cog.set_channel_setting(guild.id, self.purpose.key, None)
+        for item in self.children:
+            if isinstance(item, ConfiguredChannelSelect):
+                item.default_values = []
         await interaction.response.edit_message(
             embed=await self.cog.build_channel_panel(guild, self.purpose),
             view=self,
@@ -350,7 +408,7 @@ class ChannelConfigView(OwnedSetupView):
 
 
 class SeshVoiceSelect(discord.ui.ChannelSelect):
-    def __init__(self, view: "SeshSetupView") -> None:
+    def __init__(self, view: "SeshSetupView", *, configured_ids=()) -> None:
         self.sesh_view = view
         super().__init__(
             placeholder="Choose specific Sesh voice rooms…",
@@ -358,6 +416,10 @@ class SeshVoiceSelect(discord.ui.ChannelSelect):
             min_values=1,
             max_values=25,
             row=0,
+            default_values=_select_defaults(
+                list(configured_ids)[:25],
+                discord.SelectDefaultValueType.channel,
+            ),
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
@@ -377,6 +439,11 @@ class SeshVoiceSelect(discord.ui.ChannelSelect):
                 "❌ Choose at least one usable voice or stage channel.", ephemeral=True
             )
             return
+        # The panel re-renders with this same view after the save, so the
+        # picker must already carry the newly picked values as defaults.
+        self.default_values = _select_defaults(
+            channel_ids, discord.SelectDefaultValueType.channel
+        )
         await self.sesh_view.cog.update_sesh_config(
             guild.id,
             **{
@@ -388,13 +455,17 @@ class SeshVoiceSelect(discord.ui.ChannelSelect):
 
 
 class SeshRoleSelect(discord.ui.RoleSelect):
-    def __init__(self, view: "SeshSetupView") -> None:
+    def __init__(self, view: "SeshSetupView", *, configured_id: int | None = None) -> None:
         self.sesh_view = view
         super().__init__(
             placeholder="Optional role to ping when a Sesh starts…",
             min_values=1,
             max_values=1,
             row=1,
+            default_values=_select_defaults(
+                [configured_id] if configured_id else [],
+                discord.SelectDefaultValueType.role,
+            ),
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
@@ -405,6 +476,9 @@ class SeshRoleSelect(discord.ui.RoleSelect):
                 "❌ Choose a normal server role, not @everyone.", ephemeral=True
             )
             return
+        self.default_values = _select_defaults(
+            [role.id], discord.SelectDefaultValueType.role
+        )
         await self.sesh_view.cog.update_sesh_config(
             guild.id,
             **{SESH_PING_ROLE_KEY: role.id},
@@ -413,7 +487,7 @@ class SeshRoleSelect(discord.ui.RoleSelect):
 
 
 class SeshCategorySelect(discord.ui.ChannelSelect):
-    def __init__(self, view: "SeshSetupView") -> None:
+    def __init__(self, view: "SeshSetupView", *, configured_id: int | None = None) -> None:
         self.sesh_view = view
         super().__init__(
             placeholder="Optional category for temporary private rooms…",
@@ -421,6 +495,10 @@ class SeshCategorySelect(discord.ui.ChannelSelect):
             min_values=1,
             max_values=1,
             row=2,
+            default_values=_select_defaults(
+                [configured_id] if configured_id else [],
+                discord.SelectDefaultValueType.channel,
+            ),
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
@@ -432,6 +510,9 @@ class SeshCategorySelect(discord.ui.ChannelSelect):
                 "❌ Choose a server category.", ephemeral=True
             )
             return
+        self.default_values = _select_defaults(
+            [category.id], discord.SelectDefaultValueType.channel
+        )
         await self.sesh_view.cog.update_sesh_config(
             guild.id,
             **{SESH_PRIVATE_CATEGORY_KEY: category.id},
@@ -440,12 +521,31 @@ class SeshCategorySelect(discord.ui.ChannelSelect):
 
 
 class SeshSetupView(OwnedSetupView):
-    def __init__(self, cog: "Setup", owner_id: int, guild_id: int) -> None:
+    def __init__(
+        self,
+        cog: "Setup",
+        owner_id: int,
+        guild_id: int,
+        *,
+        sesh_config: dict | None = None,
+    ) -> None:
         super().__init__(owner_id, guild_id)
         self.cog = cog
-        self.add_item(SeshVoiceSelect(self))
-        self.add_item(SeshRoleSelect(self))
-        self.add_item(SeshCategorySelect(self))
+        config = sesh_config or {}
+        self.add_item(
+            SeshVoiceSelect(
+                self,
+                configured_ids=config.get(SESH_VOICE_CHANNELS_KEY) or [],
+            )
+        )
+        self.add_item(
+            SeshRoleSelect(self, configured_id=config.get(SESH_PING_ROLE_KEY))
+        )
+        self.add_item(
+            SeshCategorySelect(
+                self, configured_id=config.get(SESH_PRIVATE_CATEGORY_KEY)
+            )
+        )
 
     async def refresh(self, interaction: discord.Interaction) -> None:
         guild = interaction.guild
@@ -510,6 +610,9 @@ class SeshSetupView(OwnedSetupView):
                 SESH_VOICE_CHANNELS_KEY: [],
             },
         )
+        for item in self.children:
+            if isinstance(item, SeshVoiceSelect):
+                item.default_values = []
         await self.refresh(interaction)
 
     @discord.ui.button(
@@ -565,6 +668,9 @@ class SeshSetupView(OwnedSetupView):
             )
             return
         await self.cog.update_sesh_config(guild.id, **{SESH_PING_ROLE_KEY: None})
+        for item in self.children:
+            if isinstance(item, SeshRoleSelect):
+                item.default_values = []
         await self.refresh(interaction)
 
     @discord.ui.button(
@@ -588,6 +694,9 @@ class SeshSetupView(OwnedSetupView):
             guild.id,
             **{SESH_PRIVATE_CATEGORY_KEY: None},
         )
+        for item in self.children:
+            if isinstance(item, SeshCategorySelect):
+                item.default_values = []
         await self.refresh(interaction)
 
 
@@ -707,7 +816,7 @@ class AISetupView(OwnedSetupView):
 
 
 class SignatureChannelSelect(discord.ui.ChannelSelect):
-    def __init__(self, view: "SignatureSetupView") -> None:
+    def __init__(self, view: "SignatureSetupView", *, configured_ids=()) -> None:
         self.signature_view = view
         super().__init__(
             placeholder="Choose profile-signature channels…",
@@ -715,6 +824,10 @@ class SignatureChannelSelect(discord.ui.ChannelSelect):
             min_values=1,
             max_values=25,
             row=0,
+            default_values=_select_defaults(
+                list(configured_ids)[:25],
+                discord.SelectDefaultValueType.channel,
+            ),
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
@@ -843,7 +956,12 @@ class SignatureSetupView(OwnedSetupView):
         }
         if not selected:
             selected = set(DEFAULT_SERVER_ALLOWED_FIELDS)
-        self.add_item(SignatureChannelSelect(self))
+        self.add_item(
+            SignatureChannelSelect(
+                self,
+                configured_ids=config.get(SIGNATURE_CHANNELS_KEY) or [],
+            )
+        )
         self.add_item(SignatureFieldSelect(self, selected))
 
     async def refresh(self, interaction: discord.Interaction) -> None:
@@ -1000,10 +1118,17 @@ class SignatureSetupView(OwnedSetupView):
 
 
 class SetupView(OwnedSetupView):
-    def __init__(self, cog: "Setup", owner_id: int, guild_id: int) -> None:
+    def __init__(
+        self,
+        cog: "Setup",
+        owner_id: int,
+        guild_id: int,
+        *,
+        error_channel: int | None = None,
+    ) -> None:
         super().__init__(owner_id, guild_id)
         self.cog = cog
-        self.add_item(ErrorLogChannelSelect(self))
+        self.add_item(ErrorLogChannelSelect(self, configured_id=error_channel))
 
     async def save_error_channel(
         self,
@@ -1026,6 +1151,13 @@ class SetupView(OwnedSetupView):
             )
             return
         await self.cog.set_channel_setting(guild.id, ERROR_LOG_CHANNEL_KEY, channel.id)
+        # The panel re-renders with this same view after the save, so the
+        # picker must already carry the newly saved value as its default.
+        for item in self.children:
+            if isinstance(item, ErrorLogChannelSelect):
+                item.default_values = _select_defaults(
+                    [channel.id], discord.SelectDefaultValueType.channel
+                )
         await interaction.response.edit_message(
             embed=await self.cog.build_panel(guild),
             view=self,
@@ -1161,6 +1293,9 @@ class SetupView(OwnedSetupView):
             )
             return
         await self.cog.set_channel_setting(guild.id, ERROR_LOG_CHANNEL_KEY, None)
+        for item in self.children:
+            if isinstance(item, ErrorLogChannelSelect):
+                item.default_values = []
         await interaction.response.edit_message(
             embed=await self.cog.build_panel(guild),
             view=self,
@@ -1177,7 +1312,21 @@ class SetupView(OwnedSetupView):
                 "❌ Server context is unavailable.", ephemeral=True
             )
             return
-        view = ChannelConfigView(self.cog, interaction.user.id, guild.id, purpose)
+        configured_role_id = None
+        if purpose.key == ANNOUNCEMENT_CHANNEL_KEY:
+            configured_role_id = await self.cog.get_channel_setting_id(
+                guild.id, ANNOUNCEMENT_ROLE_KEY
+            )
+        view = ChannelConfigView(
+            self.cog,
+            interaction.user.id,
+            guild.id,
+            purpose,
+            configured_channel=await self.cog.get_channel_setting_id(
+                guild.id, purpose.key
+            ),
+            configured_role_id=configured_role_id,
+        )
         await interaction.response.send_message(
             embed=await self.cog.build_channel_panel(guild, purpose),
             view=view,
@@ -1259,7 +1408,12 @@ class SetupView(OwnedSetupView):
                 "❌ Server context is unavailable.", ephemeral=True
             )
             return
-        view = SeshSetupView(self.cog, interaction.user.id, guild.id)
+        view = SeshSetupView(
+            self.cog,
+            interaction.user.id,
+            guild.id,
+            sesh_config=await self.cog.get_sesh_config(guild.id),
+        )
         await interaction.response.send_message(
             embed=await self.cog.build_sesh_panel(guild),
             view=view,
