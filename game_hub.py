@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import time
 from types import SimpleNamespace
@@ -36,6 +37,7 @@ from game_data import GROWTH_CYCLES
 from market_core import market_board
 from hub_shared import (
     CASINO_GAMES,
+    HUB_LOCKED_PANEL_COMMANDS,
     HUB_PAGES,
     HUB_SINGLE_FLIGHT_ACTIONS,
     SAFE_HUB_COMMANDS,
@@ -127,6 +129,23 @@ class GameHubView(discord.ui.View):
             if callable(panel_lock)
             else asyncio.Lock()
         )
+        # Task currently holding _action_lock through _hold_action_lock;
+        # lets the run path recognise a lock its own dispatch already took
+        # (button path) instead of deadlocking or double-acquiring (D3).
+        self._action_lock_owner: asyncio.Task | None = None
+
+    @contextlib.asynccontextmanager
+    async def _hold_action_lock(self):
+        current = asyncio.current_task()
+        if self._action_lock_owner is current:
+            yield
+            return
+        async with self._action_lock:
+            self._action_lock_owner = current
+            try:
+                yield
+            finally:
+                self._action_lock_owner = None
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id or interaction.guild_id != self.guild_id:
@@ -198,7 +217,7 @@ class GameHubView(discord.ui.View):
         if self._action_lock.locked():
             return await self._reject_duplicate_action(interaction)
 
-        async with self._action_lock:
+        async with self._hold_action_lock():
             busy_button = next(
                 (
                     item
@@ -728,7 +747,35 @@ class GameHubView(discord.ui.View):
         and refusal messages — with the action's declared rules
         (guild-only, permission, custom check, own cooldown guard)
         enforced here instead of by command decorators.
+
+        Money commands (HUB_LOCKED_PANEL_COMMANDS) also hold the hub's
+        action lock for their whole run, whichever surface reached
+        them: button dispatch already holds it for this task (detected
+        via the lock owner, never re-acquired), while modal submits —
+        which bypass interaction_check entirely — acquire it here or
+        are rejected visibly when another action holds it (finding D3).
         """
+        if (
+            command_name in HUB_LOCKED_PANEL_COMMANDS
+            and self._action_lock_owner is not asyncio.current_task()
+        ):
+            if self._action_lock.locked():
+                return await self._reject_duplicate_action(interaction)
+            async with self._hold_action_lock():
+                return await self._run_panel_action_body(
+                    interaction, command_name, action, **kwargs
+                )
+        return await self._run_panel_action_body(
+            interaction, command_name, action, **kwargs
+        )
+
+    async def _run_panel_action_body(
+        self,
+        interaction: discord.Interaction,
+        command_name: str,
+        action,
+        **kwargs,
+    ) -> None:
         cog = self.cog.bot.get_cog(action.cog_name)
         if cog is None:
             denial = f"⚠️ /{command_name} is temporarily unavailable."

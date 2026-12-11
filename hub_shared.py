@@ -92,6 +92,7 @@ HUB_SINGLE_FLIGHT_ACTIONS = frozenset(
         "plant",
         "harvest",
         "sell_all",
+        "sellconc_all",
         "collect",
         "heist_stealth",
         "heist_loud",
@@ -102,6 +103,35 @@ HUB_SINGLE_FLIGHT_ACTIONS = frozenset(
         "crew_war",
         "prestige",
     }
+)
+
+# Registry command names whose handlers move money or scarce state.
+# _run_panel_action holds the hub's per-(guild, owner) action lock for
+# these commands no matter how they were reached — button dispatch
+# already holds the lock for its single-flight actions, but modal
+# submits (bid, auction list, launder, crew bank, casino bets) call
+# run_command directly and bypassed the lock entirely (finding D3).
+HUB_LOCKED_PANEL_COMMANDS = frozenset(
+    {
+        "plant",
+        "harvest",
+        "sell",
+        "sellconc",
+        "collect",
+        "process",
+        "heist",
+        "steal",
+        "growdaily",
+        "prestige",
+        "crew leave",
+        "crew war",
+        "bid",
+        "auction list",
+        "launder",
+        "crew deposit",
+        "crew withdraw",
+    }
+    | {key for key, _label, _emoji in CASINO_GAMES}
 )
 
 SAFE_HUB_COMMANDS = frozenset(
