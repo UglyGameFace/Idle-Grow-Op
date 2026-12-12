@@ -376,6 +376,11 @@ async def _report_command_error(
 bot.report_command_error = _report_command_error
 
 
+DISCORD_TROUBLE_MESSAGE = (
+    "⚠️ Discord is having trouble right now — please try again in a moment."
+)
+
+
 @bot.event
 async def on_command_error(ctx: commands.Context, error: commands.CommandError):
     if isinstance(error, commands.CommandNotFound):
@@ -392,6 +397,21 @@ async def on_command_error(ctx: commands.Context, error: commands.CommandError):
     original = getattr(error, "original", error)
     if isinstance(original, GuildContextRequired):
         return await ctx.send(f"❌ {original}.")
+    if isinstance(original, discord.DiscordServerError):
+        # Discord's own 5xx outage, not a bot fault: warn once, tell the
+        # user, and keep it out of the guild error channel.
+        logger.warning(
+            "Discord server error during prefix command %s (guild=%s user=%s): %s",
+            getattr(ctx.command, "qualified_name", "unknown"),
+            getattr(ctx.guild, "id", None),
+            getattr(ctx.author, "id", None),
+            original,
+        )
+        try:
+            await ctx.send(DISCORD_TROUBLE_MESSAGE)
+        except discord.HTTPException:
+            pass
+        return
 
     guild_id = getattr(ctx.guild, "id", None)
     context = (
@@ -415,6 +435,24 @@ async def _tree_error(interaction: discord.Interaction, error: app_commands.AppC
                 await interaction.followup.send(message, ephemeral=True)
             else:
                 await interaction.response.send_message(message, ephemeral=True)
+        except discord.HTTPException:
+            pass
+        return
+    if isinstance(original, discord.DiscordServerError):
+        # Discord's own 5xx outage, not a bot fault: warn once, tell the
+        # user, and keep it out of the guild error channel.
+        logger.warning(
+            "Discord server error during slash command %s (guild=%s user=%s): %s",
+            getattr(interaction.command, "qualified_name", "unknown"),
+            interaction.guild_id,
+            interaction.user.id,
+            original,
+        )
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(DISCORD_TROUBLE_MESSAGE, ephemeral=True)
+            else:
+                await interaction.response.send_message(DISCORD_TROUBLE_MESSAGE, ephemeral=True)
         except discord.HTTPException:
             pass
         return
