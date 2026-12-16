@@ -785,9 +785,40 @@ class GameHubView(discord.ui.View):
             command_name in HUB_LOCKED_PANEL_COMMANDS
             and self._action_lock_owner is not asyncio.current_task()
         ):
+            # Acknowledge BEFORE the lock check/wait. The body's defer
+            # used to be the first response, and it sits inside the lock
+            # hold: a submit that had to wait for the lock (a competing
+            # action taking it between the check and the hold, or a slow
+            # previous action) sat unacknowledged until Discord killed
+            # the interaction at ~3s — the player got "Something went
+            # wrong. Try again." with the modal left open, and the bot
+            # logged nothing because the submit was only parked, never
+            # raised. Deferring first makes the wait safe, and the
+            # duplicate/replay rejections answer through the followup
+            # when the response is already done, so their behavior is
+            # unchanged. (Live Play Cups failure, 2026-12-15.)
+            if self.cog.bot.get_cog(action.cog_name) is None:
+                # Unavailable actions are denied by the body without an
+                # acknowledgement, exactly as before this ordering change.
+                return await self._run_panel_action_body(
+                    interaction, command_name, action, **kwargs
+                )
+            if not interaction.response.is_done():
+                await interaction.response.defer(ephemeral=True, thinking=True)
             if self._action_lock.locked():
                 return await self._reject_duplicate_action(interaction)
+            wait_started = time.monotonic()
             async with self._hold_action_lock():
+                waited = time.monotonic() - wait_started
+                if waited >= 0.5:
+                    logger.warning(
+                        "Panel action waited %.3fs for the action lock "
+                        "after acknowledging command=%s guild=%s user=%s",
+                        waited,
+                        command_name,
+                        self.guild_id,
+                        self.owner_id,
+                    )
                 return await self._run_panel_action_body(
                     interaction, command_name, action, **kwargs
                 )
