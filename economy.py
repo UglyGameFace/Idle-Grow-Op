@@ -796,7 +796,7 @@ class Economy(commands.Cog):
         purchase_error = None
         async with self.bot.db.scope_lock(scope.scope_id):
             if (
-                item.get("type") in {"equipment", "tool", "defense"}
+                item.get("type") in {"equipment", "tool", "defense", "automation"}
                 and inv_get(user, clean_name) > 0
             ):
                 purchase_error = f"✅ You already own **{clean_name.title()}**."

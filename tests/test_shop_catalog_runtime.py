@@ -63,5 +63,5 @@ def test_lawyer_reduces_jail_sentences_by_twenty_five_percent():
 
 def test_passive_tools_and_defenses_cannot_be_bought_repeatedly():
     source = (ROOT / "economy.py").read_text(encoding="utf-8")
-    assert 'item.get("type") in {"equipment", "tool", "defense"}' in source
+    assert 'item.get("type") in {"equipment", "tool", "defense", "automation"}' in source
     assert 'inv_get(user, clean_name) > 0' in source
