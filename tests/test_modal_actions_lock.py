@@ -96,7 +96,16 @@ def test_modal_money_submit_rejected_while_lock_held(monkeypatch):
             view._action_lock.release()
 
         assert calls == []
-        assert any("still finishing" in m for m in interaction.response.messages)
+        # Since the modal-ack fix, the submit is acknowledged (deferred)
+        # before the lock check, so the rejection is delivered through
+        # the followup instead of as the initial response. The wording
+        # and the no-execution guarantee are unchanged.
+        assert interaction.response.messages == []
+        assert interaction.response.done is True
+        interaction.followup.send.assert_awaited_once()
+        message = interaction.followup.send.await_args.args[0]
+        assert "still finishing" in message
+        assert interaction.followup.send.await_args.kwargs["ephemeral"] is True
 
     asyncio.run(scenario())
 

@@ -402,10 +402,18 @@ def test_registry_dispatch_defers_once_and_reports_handler_failure():
         action = panel_actions.PanelAction("sell", "FakeCog", handler)
         view = _hub_with_action("sell", action, SimpleNamespace())
         interaction = _interaction()
+        # Faithful response double: deferring marks the interaction
+        # done, as the real InteractionResponse does, so the dispatch
+        # path's is_done() guards see the acknowledgement.
+        defer_state = {"done": False}
+
+        async def _defer(**_kwargs):
+            defer_state["done"] = True
+
         interaction.response = SimpleNamespace(
-            is_done=lambda: False,
+            is_done=lambda: defer_state["done"],
             send_message=AsyncMock(),
-            defer=AsyncMock(),
+            defer=AsyncMock(side_effect=_defer),
         )
         reports = []
 
