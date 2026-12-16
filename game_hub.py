@@ -445,7 +445,7 @@ class GameHubView(discord.ui.View):
                 style=discord.ButtonStyle.success,
                 disabled=self.selected_concentrate is None,
             )
-            self.add_action("lab", "Lab Status", "🧪", row=2)
+            self.add_action("lab", "Extraction Minigame", "🧪", row=2)
             self.add_action(
                 "collect",
                 "Collect Ready",
@@ -1058,6 +1058,20 @@ class GameHubView(discord.ui.View):
             )
         if action == "chat_modal":
             return await interaction.response.send_modal(HubChatModal(self))
+        if action == "lab":
+            # The lab page's minigame button: play the extraction
+            # minigame for the concentrate the player picked above
+            # (Shatter when they have not picked one — the handler's
+            # own default). Before this, the button fell through to
+            # the generic dispatch with no arguments at all, so a
+            # button labeled "Lab Status" silently started a Shatter
+            # run and ignored the concentrate picker entirely.
+            return await self.run_command(
+                interaction,
+                "lab",
+                conc_type=self.selected_concentrate or "shatter",
+                amount=10,
+            )
 
         command_name = {
             "harvest": "harvest",
