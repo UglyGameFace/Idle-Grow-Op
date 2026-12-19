@@ -1206,7 +1206,7 @@ def test_settings_page_exposes_full_player_settings_panels():
     assert {
         "Notifications",
         "World Mode",
-        "Profile & Privacy",
+        "Privacy",
         "Help",
         "Refresh",
         "Close",

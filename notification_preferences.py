@@ -184,7 +184,7 @@ class NotificationPreferencesView(discord.ui.View):
         await self.refresh(interaction)
 
     @discord.ui.button(
-        label="Toggle All Alerts",
+        label="All Alerts",
         emoji="📟",
         style=discord.ButtonStyle.primary,
         row=0,

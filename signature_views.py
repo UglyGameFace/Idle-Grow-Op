@@ -43,7 +43,7 @@ class PlatformLinkView(discord.ui.View):
                 break
             self.add_item(
                 discord.ui.Button(
-                    label=str(entry.get("label") or "Profile")[:80],
+                    label=str(entry.get("label") or "Profile")[:16],
                     emoji=str(entry.get("emoji") or "🔗"),
                     style=discord.ButtonStyle.link,
                     url=str(entry.get("url") or ""),
@@ -431,7 +431,7 @@ class ProfileSettingsView(discord.ui.View):
         self.stop()
 
     @discord.ui.button(
-        label="Toggle Everywhere",
+        label="Toggle Global",
         emoji="🌐",
         style=discord.ButtonStyle.secondary,
         row=4,
@@ -449,7 +449,7 @@ class ProfileSettingsView(discord.ui.View):
         await self.refresh(interaction)
 
     @discord.ui.button(
-        label="Toggle This Server",
+        label="Toggle Server",
         emoji="🏠",
         style=discord.ButtonStyle.secondary,
         row=4,

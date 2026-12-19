@@ -104,9 +104,9 @@ def test_user_controls_are_private_without_breaking_existing_profile_command():
 def test_setup_is_optional_disabled_by_default_and_channel_selected():
     assert "class SignatureSetupView" in SETUP_SOURCE
     assert "class SignatureChannelSelect" in SETUP_SOURCE
-    assert 'label="Profile Signatures"' in SETUP_SOURCE
-    assert 'label="Enable Signatures"' in SETUP_SOURCE
-    assert 'label="Disable Signatures"' in SETUP_SOURCE
+    assert 'label="Signatures"' in SETUP_SOURCE
+    assert 'label="Signatures On"' in SETUP_SOURCE
+    assert 'label="Signatures Off"' in SETUP_SOURCE
     assert "async def build_signature_panel" in SETUP_SOURCE
     assert "invalidate_guild_cards" in SETUP_SOURCE
     assert '"profile_signatures"' in MAIN_SOURCE

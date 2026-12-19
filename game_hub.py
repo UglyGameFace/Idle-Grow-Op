@@ -445,7 +445,7 @@ class GameHubView(discord.ui.View):
                 style=discord.ButtonStyle.success,
                 disabled=self.selected_concentrate is None,
             )
-            self.add_action("lab", "Extraction Minigame", "🧪", row=2)
+            self.add_action("lab", "Minigame", "🧪", row=2)
             self.add_action(
                 "collect",
                 "Collect Ready",
@@ -455,7 +455,7 @@ class GameHubView(discord.ui.View):
             )
             self.add_action(
                 "sellconc_all",
-                "Sell Concentrates",
+                "Sell Conc.",
                 "💵",
                 row=2,
                 style=discord.ButtonStyle.success,
@@ -568,7 +568,7 @@ class GameHubView(discord.ui.View):
             self.add_action("notifications", "Notifications", "📟", row=1)
             self.add_action("world-mode", "World Mode", "🌍", row=1)
             self.add_action("setup", "Server Setup", "🛠️", row=1)
-            self.add_action("profile-settings", "Profile & Privacy", "🪪", row=1)
+            self.add_action("profile-settings", "Privacy", "🪪", row=1)
             self.add_action("help", "Help", "❓", row=1)
         else:
             self.add_action(

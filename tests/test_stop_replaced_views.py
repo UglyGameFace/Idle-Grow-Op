@@ -86,7 +86,7 @@ def test_signature_setup_enable_stops_old_view_and_hands_over_message():
         button = next(
             item
             for item in old.children
-            if getattr(item, "label", None) == "Enable Signatures"
+            if getattr(item, "label", None) == "Signatures On"
         )
         await button.callback(interaction)
         return old, interaction
