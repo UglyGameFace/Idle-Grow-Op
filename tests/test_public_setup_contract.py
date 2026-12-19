@@ -35,7 +35,7 @@ def test_all_channel_configuration_is_guild_world_scoped():
 
 def test_setup_has_easy_selection_and_recovery_actions():
     assert 'label="Use This Channel"' in SETUP_SOURCE
-    assert 'label="Create Log Channel"' in SETUP_SOURCE
+    assert 'label="Create Log"' in SETUP_SOURCE
     assert 'label="Create Channel"' in SETUP_SOURCE
     assert 'label="Send Test"' in SETUP_SOURCE
     assert 'label="Disable Logging"' in SETUP_SOURCE

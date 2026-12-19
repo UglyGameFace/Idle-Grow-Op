@@ -89,7 +89,7 @@ def test_lab_page_button_is_the_minigame_and_uses_the_picked_concentrate():
     view.rebuild(scope, profile, {})
 
     labels = {getattr(item, "label", None) for item in view.children}
-    assert "Extraction Minigame" in labels
+    assert "Minigame" in labels
     assert "Lab Status" not in labels
 
     async def scenario():

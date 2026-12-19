@@ -587,7 +587,7 @@ class SeshSetupView(OwnedSetupView):
         await self.refresh(interaction)
 
     @discord.ui.button(
-        label="Allow All Voice Rooms",
+        label="All Voice Rooms",
         emoji="🔊",
         style=discord.ButtonStyle.primary,
         row=3,
@@ -674,7 +674,7 @@ class SeshSetupView(OwnedSetupView):
         await self.refresh(interaction)
 
     @discord.ui.button(
-        label="Disable Private Rooms",
+        label="Disable Rooms",
         emoji="🔓",
         style=discord.ButtonStyle.secondary,
         row=4,
@@ -999,7 +999,7 @@ class SignatureSetupView(OwnedSetupView):
         self._adopt_replacement(view)
 
     @discord.ui.button(
-        label="Enable Signatures",
+        label="Signatures On",
         emoji="🪪",
         style=discord.ButtonStyle.success,
         row=2,
@@ -1091,7 +1091,7 @@ class SignatureSetupView(OwnedSetupView):
         await self.refresh(interaction)
 
     @discord.ui.button(
-        label="Disable Signatures",
+        label="Signatures Off",
         emoji="🔕",
         style=discord.ButtonStyle.danger,
         row=2,
@@ -1200,7 +1200,7 @@ class SetupView(OwnedSetupView):
         await self.save_error_channel(interaction, channel)
 
     @discord.ui.button(
-        label="Create Log Channel",
+        label="Create Log",
         emoji="➕",
         style=discord.ButtonStyle.success,
         row=1,
@@ -1466,7 +1466,7 @@ class SetupView(OwnedSetupView):
 
 
     @discord.ui.button(
-        label="Profile Signatures",
+        label="Signatures",
         emoji="🪪",
         style=discord.ButtonStyle.secondary,
         row=4,

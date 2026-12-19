@@ -93,7 +93,7 @@ def _hub(page, profile=None):
 
 
 def test_last_features_have_panel_buttons():
-    assert _button(_hub("lab"), "Sell Concentrates") is not None
+    assert _button(_hub("lab"), "Sell Conc.") is not None
     assert _button(_hub("progress"), "Grow Crew") is not None
     assert _button(_hub("grow"), "Strain Database") is not None
     assert _button(_hub("settings"), "Server Setup") is not None

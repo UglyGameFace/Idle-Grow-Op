@@ -67,7 +67,7 @@ class PrestigeConfirmView(discord.ui.View):
             except discord.HTTPException:
                 pass
 
-    @discord.ui.button(label="Prestige — reset my save", style=discord.ButtonStyle.danger, emoji="⭐")
+    @discord.ui.button(label="Prestige", style=discord.ButtonStyle.danger, emoji="⭐")
     async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         await self.cog._apply_prestige(interaction, self)
 

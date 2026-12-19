@@ -18,7 +18,7 @@ def test_sesh_is_optional_and_disabled_by_default():
 def test_setup_requires_explicit_voice_room_scope_before_enabling():
     assert 'label="Optional Sesh"' in SETUP_SOURCE
     assert 'class SeshVoiceSelect' in SETUP_SOURCE
-    assert 'label="Allow All Voice Rooms"' in SETUP_SOURCE
+    assert 'label="All Voice Rooms"' in SETUP_SOURCE
     assert 'Choose specific voice rooms or press **Allow All Voice Rooms** first.' in SETUP_SOURCE
     assert 'SESH_ALLOW_ALL_KEY: False' in SETUP_SOURCE
     assert 'SESH_ALLOW_ALL_KEY: True' in SETUP_SOURCE
@@ -30,7 +30,7 @@ def test_ping_role_and_private_category_are_optional_without_here_fallback():
     assert 'class SeshRoleSelect' in SETUP_SOURCE
     assert 'class SeshCategorySelect' in SETUP_SOURCE
     assert 'Clear Ping Role' in SETUP_SOURCE
-    assert 'Disable Private Rooms' in SETUP_SOURCE
+    assert 'label="Disable Rooms"' in SETUP_SOURCE
     assert 'No ping role — starts silently' in SETUP_SOURCE
     assert 'Disabled — no temporary private rooms' in SETUP_SOURCE
     assert '"@here"' not in SESH_SOURCE
